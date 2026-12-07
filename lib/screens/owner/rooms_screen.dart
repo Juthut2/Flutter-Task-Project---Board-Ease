@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants.dart';
+import '../../core/helpers.dart';
 import '../../models/room.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/rooms_provider.dart';
@@ -78,12 +79,10 @@ class _RoomsScreenState extends State<RoomsScreen> {
     try {
       await context.read<RoomsProvider>().deleteRoom(room.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Room deleted.')));
+      AppHelpers.showSnackBar(context, 'Room deleted.');
     } on RoomFailure catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      AppHelpers.showSnackBar(context, error.message, isError: true);
     }
   }
 

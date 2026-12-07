@@ -10,18 +10,21 @@ class RequestsHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DefaultTabController(
+    return DefaultTabController(
       length: 3,
       child: Column(
         children: <Widget>[
           TabBar(
-            tabs: <Widget>[
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+            tabs: const <Widget>[
               Tab(text: 'Reservations'),
               Tab(text: 'Maintenance'),
               Tab(text: 'Payments'),
             ],
           ),
-          Expanded(
+          const Expanded(
             child: TabBarView(
               children: <Widget>[
                 ReservationsScreen(),

@@ -1,4 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+
+/// Writes only the Firestore error code and message in debug builds.
+///
+/// Never pass document data or user details through this logger.
+void logDataError(Object error) {
+  if (kReleaseMode) return;
+  if (error is FirebaseException) {
+    debugPrint('Firestore ${error.code}: ${error.message}');
+  } else {
+    debugPrint('Firestore error: ${error.runtimeType}');
+  }
+}
 
 /// Converts Firestore errors into friendly, non-sensitive messages.
 String friendlyDataMessage(Object error) {

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/helpers.dart';
 import '../core/tenant_rental.dart';
+import 'responsive_action_row.dart';
 import 'status_chip.dart';
 
 /// Active rental summary with this month's payment state.
@@ -82,27 +83,22 @@ class RentalSummaryCard extends StatelessWidget {
                   : 'Rent due for ${AppHelpers.formatMonth(rental.dueMonth)}',
             ),
             const SizedBox(height: 16),
-            Row(
+            ResponsiveActionRow(
               children: <Widget>[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onViewRoom,
-                    child: const Text('View room'),
-                  ),
+                OutlinedButton(
+                  onPressed: onViewRoom,
+                  child: const Text('View room'),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: rental.hasPendingPayment
-                        ? null
-                        : onSubmitPayment,
-                    child: Text(
-                      rental.isPaid
-                          ? 'Pay next month'
-                          : rental.hasPendingPayment
-                          ? 'Awaiting review'
-                          : 'Submit payment',
-                    ),
+                FilledButton(
+                  onPressed: rental.hasPendingPayment ? null : onSubmitPayment,
+                  child: Text(
+                    rental.isPaid
+                        ? 'Pay next month'
+                        : rental.hasPendingPayment
+                        ? (rental.pendingPayment?.isCash ?? false
+                              ? 'Awaiting cash'
+                              : 'Awaiting review')
+                        : 'Submit payment',
                   ),
                 ),
               ],
@@ -129,10 +125,11 @@ class _PaymentStateChip extends StatelessWidget {
       );
     }
     if (rental.hasPendingPayment) {
-      return const StatusChip(
-        label: 'Under review',
-        color: Color(0xFFB26A00),
-        icon: Icons.hourglass_top_rounded,
+      final cash = rental.pendingPayment?.isCash ?? false;
+      return StatusChip(
+        label: cash ? 'Cash pending' : 'Under review',
+        color: const Color(0xFFB26A00),
+        icon: cash ? Icons.payments_outlined : Icons.hourglass_top_rounded,
       );
     }
     return const StatusChip(

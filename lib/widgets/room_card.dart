@@ -67,18 +67,18 @@ class RoomCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         StatusChip.room(room.status),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '${room.capacity} ${room.capacity == 1 ? 'person' : 'people'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                        Text(
+                          '${room.capacity} ${room.capacity == 1 ? 'person' : 'people'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],

@@ -117,16 +117,19 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: <Widget>[
-              Expanded(
-                child: Text(
-                  pending.isEmpty
-                      ? 'No pending requests'
-                      : '${pending.length} pending '
-                            '${pending.length == 1 ? 'request' : 'requests'}',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+              Text(
+                pending.isEmpty
+                    ? 'No pending requests'
+                    : '${pending.length} pending '
+                          '${pending.length == 1 ? 'request' : 'requests'}',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               FilterChip(
@@ -158,8 +161,8 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                       reservationsProvider.retry();
                       roomsProvider.retry();
                     },
-                  ),
-                if (isLoading)
+                  )
+                else if (isLoading)
                   const LoadingView(message: 'Loading reservation requests...')
                 else if (visible.isEmpty)
                   EmptyState(

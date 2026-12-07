@@ -7,6 +7,7 @@ import '../../providers/payments_provider.dart';
 import '../../providers/reservations_provider.dart';
 import '../../providers/rooms_provider.dart';
 import '../../providers/tenants_provider.dart';
+import '../../widgets/app_navigation_bar.dart';
 import '../../widgets/user_avatar.dart';
 import '../shared/account_screen.dart';
 import 'owner_dashboard_screen.dart';
@@ -120,14 +121,14 @@ class _OwnerShellState extends State<OwnerShell> {
         ],
       ),
       body: IndexedStack(index: _index, children: _tabs),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: AppNavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: _select,
+        onSelected: _select,
         destinations: <NavigationDestination>[
           const NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard_rounded),
-            label: 'Dashboard',
+            label: 'Home',
           ),
           const NavigationDestination(
             icon: Icon(Icons.home_work_outlined),

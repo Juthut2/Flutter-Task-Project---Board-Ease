@@ -184,7 +184,9 @@ class _OverdueCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
               children: <Widget>[
                 if (onOpenTenant != null)
                   TextButton(

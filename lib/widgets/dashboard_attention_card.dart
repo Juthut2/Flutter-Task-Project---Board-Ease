@@ -35,10 +35,12 @@ class DashboardAttentionCard extends StatelessWidget {
                   color: hasWork ? const Color(0xFFB26A00) : scheme.primary,
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  hasWork ? 'Needs attention' : 'All caught up',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    hasWork ? 'Needs attention' : 'All caught up',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],

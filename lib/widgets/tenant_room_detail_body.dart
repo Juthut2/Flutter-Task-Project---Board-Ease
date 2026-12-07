@@ -34,10 +34,13 @@ class TenantRoomDetailBody extends StatelessWidget {
       children: <Widget>[
         RoomPhotoGallery(photos: room.photos),
         const SizedBox(height: 16),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             StatusChip.room(room.status),
-            const Spacer(),
             Text(
               'Listed ${AppHelpers.formatDate(room.createdAt)}',
               style: textTheme.bodySmall?.copyWith(

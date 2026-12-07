@@ -8,6 +8,7 @@ import '../../models/payment.dart';
 import '../../providers/tenant_payments_provider.dart';
 import '../../services/payment_service.dart';
 import '../../widgets/photo_upload_field.dart';
+import '../../widgets/room_payment_instructions.dart';
 import '../../widgets/success_dialog.dart';
 
 /// Form for submitting a proof of payment for owner verification.
@@ -24,7 +25,9 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
   late final List<String> _months;
+  late final List<PaymentMethod> _methods;
   late String _month;
+  late PaymentMethod _method;
   String? _proofUrl;
   bool _busy = false;
 
@@ -39,6 +42,15 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
     _month = _months.contains(widget.rental.dueMonth)
         ? widget.rental.dueMonth
         : _months.first;
+    final configured = widget.rental.room.paymentMethods;
+    _methods = <PaymentMethod>[
+      if (configured.gcash.enabled) PaymentMethod.gcash,
+      if (configured.bank.enabled) PaymentMethod.bank,
+      if (configured.cash.enabled) PaymentMethod.cash,
+    ];
+    // Keep older rooms usable even if the owner has not configured anything.
+    if (_methods.isEmpty) _methods.add(PaymentMethod.online);
+    _method = _methods.first;
     _amountController = TextEditingController(
       text: widget.rental.room.monthlyRate.toStringAsFixed(2),
     );
@@ -52,8 +64,9 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final method = _method;
     final proofUrl = _proofUrl;
-    if (proofUrl == null || proofUrl.isEmpty) {
+    if (method.requiresProof && (proofUrl == null || proofUrl.isEmpty)) {
       AppHelpers.showSnackBar(
         context,
         'Upload a proof of payment image first.',
@@ -95,15 +108,19 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
         roomId: widget.rental.room.id,
         amount: amount,
         month: _month,
-        proofUrl: proofUrl,
+        method: method,
+        proofUrl: method.requiresProof ? proofUrl : null,
       );
       if (!mounted) return;
       await SuccessDialog.show(
         context,
-        title: 'Payment submitted!',
-        message:
-            'Your proof is waiting for owner verification. Keep your receipt '
-            'until the payment shows as verified.',
+        title: method.isCash ? 'Cash payment submitted!' : 'Payment submitted!',
+        message: method.isCash
+            ? 'Your cash payment notification has been submitted. Your '
+                  'payment will only be marked as paid after the owner '
+                  'confirms receiving the money.'
+            : 'Your proof is waiting for owner verification. Keep your '
+                  'receipt until the payment shows as verified.',
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -192,27 +209,77 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                       if (value != null) setState(() => _month = value);
                     },
             ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<PaymentMethod>(
+              initialValue: _method,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Payment method',
+                prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+              ),
+              items: _methods
+                  .map(
+                    (method) => DropdownMenuItem<PaymentMethod>(
+                      value: method,
+                      child: Text(method.label),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      if (value != null) setState(() => _method = value);
+                    },
+            ),
             const SizedBox(height: 20),
-            Text(
-              'Proof of payment',
-              style: textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+            RoomPaymentInstructions(methods: room.paymentMethods),
+            const SizedBox(height: 20),
+            if (_method.isCash)
+              Card(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(Icons.payments_outlined, color: scheme.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'No proof is needed for cash. Your payment will only '
+                          'be marked as paid after the owner confirms '
+                          'receiving the money.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else ...<Widget>[
+              Text(
+                'Proof of payment',
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            PhotoUploadField(
-              url: _proofUrl,
-              onChanged: (value) => setState(() => _proofUrl = value),
-              emptyLabel: 'Upload proof of payment',
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'The owner verifies every payment. Keep your receipt until it '
-              'shows as verified in your payment history.',
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+              const SizedBox(height: 8),
+              PhotoUploadField(
+                url: _proofUrl,
+                onChanged: (value) => setState(() => _proofUrl = value),
+                emptyLabel: 'Upload proof of payment',
               ),
-            ),
+              const SizedBox(height: 16),
+              Text(
+                'The owner verifies every payment. Keep your receipt until it '
+                'shows as verified in your payment history.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: _busy ? null : _submit,
@@ -222,8 +289,18 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.upload_file_outlined),
-              label: Text(_busy ? 'Submitting...' : 'Submit payment'),
+                  : Icon(
+                      _method.isCash
+                          ? Icons.send_rounded
+                          : Icons.upload_file_outlined,
+                    ),
+              label: Text(
+                _busy
+                    ? 'Submitting...'
+                    : _method.isCash
+                    ? 'Submit cash payment'
+                    : 'Submit payment',
+              ),
             ),
           ],
         ),

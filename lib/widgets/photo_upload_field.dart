@@ -12,12 +12,16 @@ class PhotoUploadField extends StatefulWidget {
     required this.onChanged,
     this.emptyLabel = 'Upload photo',
     this.helperText = 'JPG, PNG, WebP, or HEIC. Maximum 5 MB.',
+    this.fit = BoxFit.cover,
+    this.height = 190,
   });
 
   final String? url;
   final ValueChanged<String?> onChanged;
   final String emptyLabel;
   final String helperText;
+  final BoxFit fit;
+  final double height;
 
   @override
   State<PhotoUploadField> createState() => _PhotoUploadFieldState();
@@ -89,10 +93,10 @@ class _PhotoUploadFieldState extends State<PhotoUploadField> {
                 borderRadius: BorderRadius.circular(14),
                 child: SizedBox(
                   width: double.infinity,
-                  height: 190,
+                  height: widget.height,
                   child: CachedNetworkImage(
                     imageUrl: widget.url!,
-                    fit: BoxFit.cover,
+                    fit: widget.fit,
                     placeholder: (_, _) =>
                         Container(color: scheme.surfaceContainerHighest),
                     errorWidget: (_, _, _) => Container(

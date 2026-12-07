@@ -37,13 +37,22 @@ class MaintenanceRequestCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                StatusChip.maintenance(request.status),
-                const Spacer(),
-                Text(
-                  AppHelpers.formatDate(request.createdAt),
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      StatusChip.maintenance(request.status),
+                      Text(
+                        AppHelpers.formatDate(request.createdAt),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 if (onStatusChanged != null) ...[

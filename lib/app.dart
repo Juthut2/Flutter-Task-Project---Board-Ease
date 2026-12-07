@@ -52,11 +52,27 @@ class _BoardEaseAppState extends State<BoardEaseApp> {
         ChangeNotifierProvider<TenantReservationsProvider>(
           create: (_) => TenantReservationsProvider(),
         ),
-        ChangeNotifierProvider<TenantPaymentsProvider>(
+        ChangeNotifierProxyProvider<AuthProvider, TenantPaymentsProvider>(
+          lazy: false,
           create: (_) => TenantPaymentsProvider(),
+          update: (_, auth, provider) {
+            final payments = provider ?? TenantPaymentsProvider();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              payments.syncWithUser(auth.user);
+            });
+            return payments;
+          },
         ),
-        ChangeNotifierProvider<TenantMaintenanceProvider>(
+        ChangeNotifierProxyProvider<AuthProvider, TenantMaintenanceProvider>(
+          lazy: false,
           create: (_) => TenantMaintenanceProvider(),
+          update: (_, auth, provider) {
+            final requests = provider ?? TenantMaintenanceProvider();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              requests.syncWithUser(auth.user);
+            });
+            return requests;
+          },
         ),
       ],
       child: MaterialApp(

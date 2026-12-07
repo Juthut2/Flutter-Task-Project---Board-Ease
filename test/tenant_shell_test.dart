@@ -1,0 +1,187 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:rosalada_project_board_ease/models/app_user.dart';
+import 'package:rosalada_project_board_ease/models/maintenance_request.dart';
+import 'package:rosalada_project_board_ease/models/payment.dart';
+import 'package:rosalada_project_board_ease/models/reservation.dart';
+import 'package:rosalada_project_board_ease/models/room.dart';
+import 'package:rosalada_project_board_ease/providers/auth_provider.dart';
+import 'package:rosalada_project_board_ease/providers/tenant_maintenance_provider.dart';
+import 'package:rosalada_project_board_ease/providers/tenant_payments_provider.dart';
+import 'package:rosalada_project_board_ease/providers/tenant_reservations_provider.dart';
+import 'package:rosalada_project_board_ease/providers/tenant_rooms_provider.dart';
+import 'package:rosalada_project_board_ease/screens/tenant/tenant_shell.dart';
+import 'package:rosalada_project_board_ease/services/maintenance_service.dart';
+import 'package:rosalada_project_board_ease/services/payment_service.dart';
+import 'package:rosalada_project_board_ease/services/reservation_service.dart';
+import 'package:rosalada_project_board_ease/services/room_service.dart';
+
+class _FakeAuth extends AuthProvider {
+  _FakeAuth(this._fakeUser);
+
+  final AppUser _fakeUser;
+
+  @override
+  AppUser? get user => _fakeUser;
+
+  @override
+  AuthStatus get status => AuthStatus.authenticated;
+}
+
+class _FakeRoomService implements RoomService {
+  _FakeRoomService(this.rooms);
+
+  final List<Room> rooms;
+
+  @override
+  Stream<List<Room>> watchAllRooms() => Stream<List<Room>>.value(rooms);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
+class _FakeReservationService implements ReservationService {
+  _FakeReservationService(this.reservations);
+
+  final List<Reservation> reservations;
+
+  @override
+  Stream<List<Reservation>> watchTenantReservations(String tenantId) =>
+      Stream<List<Reservation>>.value(reservations);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
+class _FakePaymentService implements PaymentService {
+  _FakePaymentService(this.payments);
+
+  final List<Payment> payments;
+
+  @override
+  Stream<List<Payment>> watchTenantPayments(String tenantId) =>
+      Stream<List<Payment>>.value(payments);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
+class _FakeMaintenanceService implements MaintenanceService {
+  _FakeMaintenanceService(this.requests);
+
+  final List<MaintenanceRequest> requests;
+
+  @override
+  Stream<List<MaintenanceRequest>> watchTenantRequests(String tenantId) =>
+      Stream<List<MaintenanceRequest>>.value(requests);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
+void main() {
+  final tenant = AppUser(
+    uid: 'tenant-1',
+    name: 'Test Tenant',
+    email: 'tenant@example.com',
+    role: UserRole.tenant,
+    createdAt: DateTime(2026),
+  );
+
+  final room = Room(
+    id: 'room-1',
+    name: 'Room 10',
+    description: 'Single room',
+    monthlyRate: 2000,
+    deposit: 2000,
+    capacity: 1,
+    status: RoomStatus.occupied,
+    ownerId: 'owner-1',
+    tenantId: 'tenant-1',
+    createdAt: DateTime(2026),
+  );
+
+  final reservation = Reservation(
+    id: 'res-1',
+    roomId: 'room-1',
+    tenantId: 'tenant-1',
+    status: ReservationStatus.approved,
+    moveInDate: DateTime(2026, 1, 1),
+    createdAt: DateTime(2026),
+  );
+
+  Widget harness({List<MaintenanceRequest> requests = const []}) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(tenant)),
+        ChangeNotifierProvider<TenantRoomsProvider>(
+          create: (_) => TenantRoomsProvider(service: _FakeRoomService([room])),
+        ),
+        ChangeNotifierProvider<TenantReservationsProvider>(
+          create: (_) => TenantReservationsProvider(
+            service: _FakeReservationService([reservation]),
+          ),
+        ),
+        ChangeNotifierProvider<TenantPaymentsProvider>(
+          create: (_) =>
+              TenantPaymentsProvider(service: _FakePaymentService(const [])),
+        ),
+        ChangeNotifierProvider<TenantMaintenanceProvider>(
+          create: (_) => TenantMaintenanceProvider(
+            service: _FakeMaintenanceService(requests),
+          ),
+        ),
+      ],
+      child: const MaterialApp(home: TenantShell()),
+    );
+  }
+
+  testWidgets('maintenance tab renders content in the real shell', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 1560);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(harness());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.tap(find.byIcon(Icons.build_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Report an issue with your room.'), findsOneWidget);
+    expect(find.text('New request'), findsWidgets);
+  });
+
+  testWidgets('maintenance tab renders a request card in the real shell', (
+    tester,
+  ) async {
+    final request = MaintenanceRequest(
+      id: 'm1',
+      roomId: 'room-1',
+      tenantId: 'tenant-1',
+      title: 'Leaking faucet',
+      description: 'The kitchen faucet drips all night.',
+      status: MaintenanceStatus.pending,
+      createdAt: DateTime(2026, 12, 1),
+    );
+    await tester.pumpWidget(harness(requests: [request]));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.tap(find.byIcon(Icons.build_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Leaking faucet'), findsOneWidget);
+  });
+}

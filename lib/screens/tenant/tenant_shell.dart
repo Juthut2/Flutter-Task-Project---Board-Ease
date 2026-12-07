@@ -2,10 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
-import '../../providers/tenant_maintenance_provider.dart';
-import '../../providers/tenant_payments_provider.dart';
 import '../../providers/tenant_reservations_provider.dart';
 import '../../providers/tenant_rooms_provider.dart';
+import '../../widgets/app_navigation_bar.dart';
 import '../../widgets/user_avatar.dart';
 import '../shared/account_screen.dart';
 import 'browse_rooms_screen.dart';
@@ -24,8 +23,6 @@ class _TenantShellState extends State<TenantShell> {
   int _index = 0;
   late final TenantRoomsProvider _rooms;
   late final TenantReservationsProvider _reservations;
-  late final TenantPaymentsProvider _payments;
-  late final TenantMaintenanceProvider _maintenance;
   late final List<Widget> _tabs;
 
   static const List<String> _titles = <String>[
@@ -41,8 +38,6 @@ class _TenantShellState extends State<TenantShell> {
     super.initState();
     _rooms = context.read<TenantRoomsProvider>();
     _reservations = context.read<TenantReservationsProvider>();
-    _payments = context.read<TenantPaymentsProvider>();
-    _maintenance = context.read<TenantMaintenanceProvider>();
     _tabs = <Widget>[
       const BrowseRoomsScreen(),
       MyRentalScreen(
@@ -53,13 +48,14 @@ class _TenantShellState extends State<TenantShell> {
       TenantMaintenanceScreen(onBrowse: () => _select(0)),
       const AccountScreen(),
     ];
+    // Payments and maintenance are bound to AuthProvider through
+    // ChangeNotifierProxyProvider in app.dart, so they re-subscribe for the
+    // signed-in tenant automatically.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final user = context.read<AuthProvider>().user;
       if (user == null) return;
       _rooms.watchAll();
       _reservations.watchMine(user.uid);
-      _payments.watchMine(user.uid);
-      _maintenance.watchMine(user.uid);
     });
   }
 
@@ -67,8 +63,6 @@ class _TenantShellState extends State<TenantShell> {
   void dispose() {
     _rooms.stop();
     _reservations.stop();
-    _payments.stop();
-    _maintenance.stop();
     super.dispose();
   }
 
@@ -102,9 +96,9 @@ class _TenantShellState extends State<TenantShell> {
         ],
       ),
       body: IndexedStack(index: _index, children: _tabs),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: AppNavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: _select,
+        onSelected: _select,
         destinations: const <NavigationDestination>[
           NavigationDestination(
             icon: Icon(Icons.search_rounded),

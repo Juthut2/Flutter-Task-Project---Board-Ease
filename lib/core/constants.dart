@@ -57,4 +57,9 @@ class AppConstants {
   static const int maxStreetLength = 160;
   static const int maxAmenities = 20;
   static const int maxPhotos = 8;
+
+  // Payment information.
+  static const int maxPaymentNameLength = 80;
+  static const int maxPaymentAccountNumberLength = 40;
+  static const int maxPaymentInstructionsLength = 300;
 }

@@ -32,6 +32,24 @@ class _TenantMaintenanceScreenState extends State<TenantMaintenanceScreen> {
   MaintenanceStatus? _filter;
   int _visibleCount = AppConstants.pageSize;
 
+  @override
+  void initState() {
+    super.initState();
+    // Belt-and-braces: the proxy provider normally starts this stream, but the
+    // screen re-checks on mount so it can never stay stuck on the loader.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final user = context.read<AuthProvider>().user;
+      if (user == null || !user.isTenant) return;
+      // The shell starts these streams too; both calls are idempotent. Doing
+      // it here keeps the screen correct even if it is opened on its own or
+      // the shell mounted before the signed-in user was restored.
+      context.read<TenantMaintenanceProvider>().watchMine(user.uid);
+      context.read<TenantRoomsProvider>().watchAll();
+      context.read<TenantReservationsProvider>().watchMine(user.uid);
+    });
+  }
+
   Future<void> _openForm(TenantRental? rental) async {
     if (rental == null) {
       AppHelpers.showSnackBar(
@@ -90,23 +108,33 @@ class _TenantMaintenanceScreenState extends State<TenantMaintenanceScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  'Report an issue with your room or building.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final helper = Text(
+                'Report an issue with your room.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.icon(
+              );
+              final button = FilledButton.icon(
                 onPressed: () => _openForm(rental),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('New'),
-              ),
-            ],
+                label: const Text('New request'),
+              );
+              if (constraints.maxWidth < 340) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[helper, const SizedBox(height: 10), button],
+                );
+              }
+              return Row(
+                children: <Widget>[
+                  Expanded(child: helper),
+                  const SizedBox(width: 10),
+                  button,
+                ],
+              );
+            },
           ),
           if (error != null) ...[
             const SizedBox(height: 12),
@@ -118,72 +146,80 @@ class _TenantMaintenanceScreenState extends State<TenantMaintenanceScreen> {
                 reservationsProvider.retry();
               },
             ),
-          ],
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: <Widget>[
-                for (final option in <MaintenanceStatus?>[
-                  null,
-                  MaintenanceStatus.pending,
-                  MaintenanceStatus.inProgress,
-                  MaintenanceStatus.resolved,
-                ]) ...<Widget>[
-                  if (option != null) const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(option?.label ?? 'All'),
-                    selected: _filter == option,
-                    onSelected: (_) => setState(() {
-                      _filter = option;
-                      _visibleCount = AppConstants.pageSize;
-                    }),
-                  ),
+          ] else ...[
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (final option in <MaintenanceStatus?>[
+                    null,
+                    MaintenanceStatus.pending,
+                    MaintenanceStatus.inProgress,
+                    MaintenanceStatus.resolved,
+                  ]) ...<Widget>[
+                    if (option != null) const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: Text(option?.label ?? 'All'),
+                      selected: _filter == option,
+                      onSelected: (_) => setState(() {
+                        _filter = option;
+                        _visibleCount = AppConstants.pageSize;
+                      }),
+                    ),
+                  ],
                 ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (loading)
+              const LoadingView(message: 'Loading your requests...')
+            else if (rental == null && requests.isEmpty)
+              EmptyState(
+                icon: Icons.build_outlined,
+                title: 'No active rental',
+                message:
+                    'Once your reservation is approved, you can report '
+                    'maintenance issues for your room here.',
+                action: FilledButton.icon(
+                  onPressed: widget.onBrowse,
+                  icon: const Icon(Icons.search_rounded),
+                  label: const Text('Browse rooms'),
+                ),
+              )
+            else if (visible.isEmpty)
+              EmptyState(
+                icon: Icons.build_outlined,
+                title: 'No requests here',
+                message: requests.isEmpty
+                    ? 'Report a leaking faucet, wiring issue, or other problem '
+                          'using New request.'
+                    : 'No maintenance requests match this filter.',
+                action: requests.isEmpty
+                    ? FilledButton.icon(
+                        onPressed: () => _openForm(rental),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('New request'),
+                      )
+                    : null,
+              )
+            else
+              for (final request in paged) ...<Widget>[
+                MaintenanceRequestCard(
+                  request: request,
+                  roomName:
+                      roomsProvider.roomById(request.roomId)?.name ??
+                      'Room unavailable',
+                ),
+                const SizedBox(height: 10),
               ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (loading)
-            const LoadingView(message: 'Loading your requests...')
-          else if (rental == null && requests.isEmpty)
-            EmptyState(
-              icon: Icons.build_outlined,
-              title: 'No active rental',
-              message:
-                  'Once your reservation is approved, you can report '
-                  'maintenance issues for your room here.',
-              action: FilledButton.icon(
-                onPressed: widget.onBrowse,
-                icon: const Icon(Icons.search_rounded),
-                label: const Text('Browse rooms'),
+            if (remaining > 0)
+              LoadMoreButton(
+                remaining: remaining,
+                onPressed: () =>
+                    setState(() => _visibleCount += AppConstants.pageSize),
               ),
-            )
-          else if (visible.isEmpty)
-            EmptyState(
-              icon: Icons.build_outlined,
-              title: 'No requests here',
-              message: requests.isEmpty
-                  ? 'Report a leaking faucet, wiring issue, or other problem '
-                        'using the New button.'
-                  : 'No maintenance requests match this filter.',
-            )
-          else
-            for (final request in paged) ...<Widget>[
-              MaintenanceRequestCard(
-                request: request,
-                roomName:
-                    roomsProvider.roomById(request.roomId)?.name ??
-                    'Room unavailable',
-              ),
-              const SizedBox(height: 10),
-            ],
-          if (remaining > 0)
-            LoadMoreButton(
-              remaining: remaining,
-              onPressed: () =>
-                  setState(() => _visibleCount += AppConstants.pageSize),
-            ),
+          ],
         ],
       ),
     );

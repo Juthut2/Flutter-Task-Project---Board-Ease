@@ -144,6 +144,12 @@ service cloud.firestore {
     // ---------------------------------------------------------------------
 
     match /rooms/{roomId} {
+      // Signed-in users need to browse the room directory. Payment details are
+      // embedded in the room document, so Firestore cannot hide only the
+      // paymentMethods map: a separate document would be required for a hard
+      // field-level guarantee. The app only shows those instructions for the
+      // tenant currently assigned to the room, and only the owner can write
+      // room data (including payment details).
       allow read: if signedIn();
 
       allow create: if isOwner()
@@ -204,12 +210,22 @@ service cloud.firestore {
     // ---------------------------------------------------------------------
 
     match /payments/{paymentId} {
+      // Owners can review payments; tenants can only read their own history.
       allow read: if isOwner()
         || (signedIn() && resource.data.tenantId == currentUid());
 
+      // A tenant may only submit a pending payment for the room they are
+      // currently assigned to. Cash needs no proof; every online method needs
+      // a Cloudinary proof. Verification fields must never be present on
+      // create, so a tenant can never self-verify.
       allow create: if isTenant()
+        && request.resource.data.keys().hasOnly([
+             'roomId', 'tenantId', 'amount', 'month', 'method', 'proofUrl',
+             'status', 'createdAt'
+           ])
         && request.resource.data.tenantId == currentUid()
         && request.resource.data.status == 'pending'
+        && !request.resource.data.keys().hasAny(['verifiedAt', 'verifiedBy'])
         && isNonEmptyString(request.resource.data.roomId)
         && roomExists(request.resource.data.roomId)
         && roomData(request.resource.data.roomId).tenantId == currentUid()
@@ -217,18 +233,52 @@ service cloud.firestore {
         && request.resource.data.amount > 0
         && isNonEmptyString(request.resource.data.month)
         && request.resource.data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.proofUrl is string
-        && request.resource.data.proofUrl.matches(
-            '^https://res\\.cloudinary\\.com/.+')
+        && request.resource.data.method in [
+             'gcash', 'bank', 'cash', 'online'
+           ]
+        && (
+             (
+               request.resource.data.method == 'cash'
+               && (
+                 !request.resource.data.keys().hasAny(['proofUrl'])
+                 || request.resource.data.proofUrl == null
+               )
+             )
+             || (
+               request.resource.data.method in ['gcash', 'bank', 'online']
+               && request.resource.data.proofUrl is string
+               && request.resource.data.proofUrl.matches(
+                   '^https://res\\.cloudinary\\.com/.+')
+             )
+           )
         && request.resource.data.createdAt is timestamp;
 
+      // Only the owner of the payment's room may verify or reject it, and only
+      // while it is still pending. The diff guard makes amount, roomId,
+      // tenantId, month, method, proofUrl, and createdAt immutable. A
+      // verification must record the reviewer and a server timestamp; a
+      // rejection must not write any verification field.
       allow update: if isOwner()
+        && isNonEmptyString(resource.data.roomId)
         && roomData(resource.data.roomId).ownerId == currentUid()
         && resource.data.status == 'pending'
         && request.resource.data.status in ['verified', 'rejected']
         && request.resource.data.diff(resource.data)
              .affectedKeys()
-             .hasOnly(['status']);
+             .hasOnly(['status', 'verifiedAt', 'verifiedBy'])
+        && (
+             (
+               request.resource.data.status == 'verified'
+               && request.resource.data.verifiedAt is timestamp
+               && request.resource.data.verifiedBy == currentUid()
+             )
+             || (
+               request.resource.data.status == 'rejected'
+               && !request.resource.data.diff(resource.data)
+                    .affectedKeys()
+                    .hasAny(['verifiedAt', 'verifiedBy'])
+             )
+           );
 
       allow delete: if false;
     }

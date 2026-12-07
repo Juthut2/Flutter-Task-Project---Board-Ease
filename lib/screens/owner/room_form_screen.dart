@@ -3,12 +3,15 @@ import 'package:provider/provider.dart';
 
 import '../../core/address_selection.dart';
 import '../../core/constants.dart';
+import '../../core/helpers.dart';
 import '../../models/room.dart';
+import '../../models/room_payment_methods.dart';
 import '../../providers/rooms_provider.dart';
 import '../../services/room_service.dart';
 import '../../widgets/psgc_address_fields.dart';
 import '../../widgets/room_basics_fields.dart';
 import '../../widgets/room_house_fields.dart';
+import '../../widgets/room_payment_fields.dart';
 import '../../widgets/room_photo_picker.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/status_chip.dart';
@@ -36,6 +39,7 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
 
   late List<String> _photos;
   late AddressSelection _address;
+  late RoomPaymentMethods _paymentMethods;
   bool _saving = false;
 
   bool get _isEditing => widget.room != null;
@@ -52,6 +56,7 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
     _amenitiesController.text = room?.amenities.join(', ') ?? '';
     _rulesController.text = room?.rules ?? '';
     _photos = List<String>.of(room?.photos ?? const <String>[]);
+    _paymentMethods = room?.paymentMethods ?? const RoomPaymentMethods();
     _address = AddressSelection(
       province: room?.province ?? '',
       city: room?.city ?? '',
@@ -119,6 +124,7 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
       barangay: _address.barangay,
       street: _address.street.trim(),
       tenantId: existing?.tenantId,
+      paymentMethods: _paymentMethods,
       createdAt: existing?.createdAt ?? DateTime.now(),
     );
 
@@ -151,9 +157,7 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppHelpers.showSnackBar(context, message, isError: true);
   }
 
   @override
@@ -201,6 +205,11 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
             RoomHouseFields(
               amenitiesController: _amenitiesController,
               rulesController: _rulesController,
+            ),
+            const SizedBox(height: 22),
+            RoomPaymentFields(
+              initial: _paymentMethods,
+              onChanged: (value) => _paymentMethods = value,
             ),
             if (room != null) ...[
               const SizedBox(height: 12),

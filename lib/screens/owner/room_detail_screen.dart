@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/helpers.dart';
 import '../../models/room.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/rooms_provider.dart';
@@ -45,13 +46,10 @@ class RoomDetailScreen extends StatelessWidget {
         room.copyWith(status: RoomStatus.available, clearTenant: true),
       );
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Room is now available.')));
+      AppHelpers.showSnackBar(context, 'Room is now available.');
     } on RoomFailure catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      AppHelpers.showSnackBar(context, error.message, isError: true);
     }
   }
 
@@ -75,13 +73,14 @@ class RoomDetailScreen extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await context.read<RoomsProvider>().deleteRoom(room.id);
+      if (!context.mounted) return;
+      AppHelpers.showSnackBar(context, 'Room deleted.');
       navigator.pop();
-      messenger.showSnackBar(const SnackBar(content: Text('Room deleted.')));
     } on RoomFailure catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      if (!context.mounted) return;
+      AppHelpers.showSnackBar(context, error.message, isError: true);
     }
   }
 

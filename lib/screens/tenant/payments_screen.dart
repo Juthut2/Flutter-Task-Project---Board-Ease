@@ -30,11 +30,31 @@ class TenantPaymentsScreen extends StatefulWidget {
 class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
   int _visibleCount = AppConstants.pageSize;
 
+  @override
+  void initState() {
+    super.initState();
+    // Belt-and-braces: the proxy provider normally starts this stream, but the
+    // screen re-checks on mount so it can never stay stuck on the loader.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final user = context.read<AuthProvider>().user;
+      if (user == null || !user.isTenant) return;
+      context.read<TenantPaymentsProvider>().watchMine(user.uid);
+    });
+  }
+
   Future<void> _submitPayment(BuildContext context, TenantRental rental) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => SubmitPaymentScreen(rental: rental),
       ),
+    );
+  }
+
+  void _notifyNoRental() {
+    AppHelpers.showSnackBar(
+      context,
+      'You can submit a payment once your reservation is approved.',
     );
   }
 
@@ -69,7 +89,9 @@ class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
             reservationsProvider.reservations.isEmpty);
 
     if (loading) {
-      return const LoadingView(message: 'Loading your payments...');
+      return const Center(
+        child: LoadingView(message: 'Loading your payments...'),
+      );
     }
 
     return RefreshIndicator(
@@ -91,48 +113,69 @@ class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
                 roomsProvider.retry();
                 reservationsProvider.retry();
               },
-            ),
-          if (rental == null)
-            EmptyState(
-              icon: Icons.receipt_long_outlined,
-              title: 'No rent due',
-              message:
-                  'Once a reservation is approved, your monthly rent and '
-                  'payment history appear here.',
-              action: FilledButton.icon(
-                onPressed: widget.onBrowse,
-                icon: const Icon(Icons.search_rounded),
-                label: const Text('Browse rooms'),
+            )
+          else ...<Widget>[
+            if (rental == null)
+              EmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: 'No rent due',
+                message:
+                    'Once a reservation is approved, your monthly rent and '
+                    'payment history appear here.',
+                action: FilledButton.icon(
+                  onPressed: widget.onBrowse,
+                  icon: const Icon(Icons.search_rounded),
+                  label: const Text('Browse rooms'),
+                ),
+              )
+            else
+              _DueCard(rental: rental),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: rental == null
+                  ? _notifyNoRental
+                  : rental.hasPendingPayment
+                  ? null
+                  : () => _submitPayment(context, rental),
+              icon: Icon(
+                rental != null && rental.hasPendingPayment
+                    ? (rental.pendingPayment?.isCash ?? false
+                          ? Icons.payments_outlined
+                          : Icons.hourglass_top_rounded)
+                    : Icons.upload_file_rounded,
               ),
-            )
-          else
-            _DueCard(
-              rental: rental,
-              onSubmit: () => _submitPayment(context, rental),
+              label: Text(
+                rental != null && rental.hasPendingPayment
+                    ? (rental.pendingPayment?.isCash ?? false
+                          ? 'Awaiting cash confirmation'
+                          : 'Awaiting owner review')
+                    : 'Submit payment',
+              ),
             ),
-          const SizedBox(height: 22),
-          const SectionHeader(
-            title: 'Payment history',
-            subtitle: 'Proof of payment you have submitted',
-          ),
-          const SizedBox(height: 8),
-          if (payments.isEmpty)
-            const EmptyState(
-              icon: Icons.payments_outlined,
-              title: 'No payments yet',
-              message: 'Your submitted proofs of payment will be listed here.',
-            )
-          else
-            for (final payment in visiblePayments) ...<Widget>[
-              PaymentCard(payment: payment),
-              const SizedBox(height: 10),
-            ],
-          if (remaining > 0)
-            LoadMoreButton(
-              remaining: remaining,
-              onPressed: () =>
-                  setState(() => _visibleCount += AppConstants.pageSize),
+            const SizedBox(height: 22),
+            const SectionHeader(
+              title: 'Payment history',
+              subtitle: 'Payments you have submitted',
             ),
+            const SizedBox(height: 8),
+            if (payments.isEmpty)
+              const EmptyState(
+                icon: Icons.payments_outlined,
+                title: 'No payments yet',
+                message: 'Your submitted payments will be listed here.',
+              )
+            else
+              for (final payment in visiblePayments) ...<Widget>[
+                PaymentCard(payment: payment),
+                const SizedBox(height: 10),
+              ],
+            if (remaining > 0)
+              LoadMoreButton(
+                remaining: remaining,
+                onPressed: () =>
+                    setState(() => _visibleCount += AppConstants.pageSize),
+              ),
+          ],
         ],
       ),
     );
@@ -140,10 +183,9 @@ class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
 }
 
 class _DueCard extends StatelessWidget {
-  const _DueCard({required this.rental, required this.onSubmit});
+  const _DueCard({required this.rental});
 
   final TenantRental rental;
-  final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -154,8 +196,10 @@ class _DueCard extends StatelessWidget {
               '${AppHelpers.formatMonth(rental.dueMonth)}. You can submit '
               'early if you like.'
         : rental.hasPendingPayment
-        ? 'Your payment is waiting for owner verification.'
-        : 'Submit your proof of payment for this month.';
+        ? (rental.pendingPayment?.isCash ?? false
+              ? 'Your cash payment is waiting for the owner to confirm receipt.'
+              : 'Your payment is waiting for owner verification.')
+        : 'Submit your payment for this month.';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -189,26 +233,11 @@ class _DueCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    AppHelpers.formatCurrency(rental.room.monthlyRate),
-                    style: textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                FilledButton.icon(
-                  onPressed: rental.hasPendingPayment ? null : onSubmit,
-                  icon: const Icon(Icons.upload_file_outlined),
-                  label: Text(
-                    rental.hasPendingPayment
-                        ? 'Awaiting review'
-                        : 'Submit proof',
-                  ),
-                ),
-              ],
+            Text(
+              AppHelpers.formatCurrency(rental.room.monthlyRate),
+              style: textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ],
         ),
@@ -225,10 +254,11 @@ class _DueCard extends StatelessWidget {
       );
     }
     if (rental.hasPendingPayment) {
-      return const StatusChip(
-        label: 'Under review',
-        color: Color(0xFFB26A00),
-        icon: Icons.hourglass_top_rounded,
+      final cash = rental.pendingPayment?.isCash ?? false;
+      return StatusChip(
+        label: cash ? 'Cash pending' : 'Under review',
+        color: const Color(0xFFB26A00),
+        icon: cash ? Icons.payments_outlined : Icons.hourglass_top_rounded,
       );
     }
     return const StatusChip(

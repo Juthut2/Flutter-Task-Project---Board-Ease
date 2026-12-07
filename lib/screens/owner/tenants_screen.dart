@@ -101,13 +101,16 @@ class _TenantsScreenState extends State<TenantsScreen> {
                 color: scheme.primary,
               ),
               const SizedBox(width: 8),
-              Text(
-                hasTenants
-                    ? '${tenantsProvider.tenants.length} registered '
-                          '${tenantsProvider.tenants.length == 1 ? 'tenant' : 'tenants'}'
-                    : 'Tenant directory',
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
+              Expanded(
+                child: Text(
+                  hasTenants
+                      ? '${tenantsProvider.tenants.length} registered '
+                            '${tenantsProvider.tenants.length == 1 ? 'tenant' : 'tenants'}'
+                      : 'Tenant directory',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),

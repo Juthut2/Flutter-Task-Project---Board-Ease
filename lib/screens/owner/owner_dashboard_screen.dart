@@ -15,6 +15,7 @@ import '../../widgets/dashboard_stats_grid.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/loading_view.dart';
+import '../../widgets/owner_quick_actions.dart';
 import '../../widgets/room_card.dart';
 import '../../widgets/section_header.dart';
 import '../shared/profile_screen.dart';
@@ -106,28 +107,14 @@ class OwnerDashboardScreen extends StatelessWidget {
           const SizedBox(height: 22),
           SectionHeader(title: 'Quick actions'),
           const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RoomFormScreen(ownerId: user.uid),
-                    ),
-                  ),
-                  icon: const Icon(Icons.add_home_rounded),
-                  label: const Text('Add room'),
-                ),
+          OwnerQuickActions(
+            pendingRequests: stats.pendingReservations,
+            onAddRoom: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => RoomFormScreen(ownerId: user.uid),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onOpenReservations,
-                  icon: const Icon(Icons.event_available_outlined),
-                  label: Text('Requests (${stats.pendingReservations})'),
-                ),
-              ),
-            ],
+            ),
+            onOpenRequests: onOpenReservations,
           ),
           const SizedBox(height: 22),
           DashboardAttentionCard(

@@ -20,64 +20,80 @@ class DashboardStatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = (constraints.maxWidth - 12) / 2;
-        final cards = <Widget>[
-          StatCard(
-            label: 'Total rooms',
-            value: '${stats.totalRooms}',
-            icon: Icons.home_work_outlined,
-            color: scheme.primary,
-            caption: '${stats.reservedRooms} reserved',
+    final cards = <Widget>[
+      StatCard(
+        label: 'Total rooms',
+        value: '${stats.totalRooms}',
+        icon: Icons.home_work_outlined,
+        color: scheme.primary,
+        caption: '${stats.reservedRooms} reserved',
+      ),
+      StatCard(
+        label: 'Available',
+        value: '${stats.availableRooms}',
+        icon: Icons.check_circle_outline_rounded,
+        color: const Color(0xFF137A5B),
+        caption: 'Ready to reserve',
+      ),
+      StatCard(
+        label: 'Occupied',
+        value: '${stats.occupiedRooms}',
+        icon: Icons.people_outline_rounded,
+        color: const Color(0xFF2563EB),
+        caption: 'Tenants assigned',
+      ),
+      StatCard(
+        label: 'Pending requests',
+        value: '${stats.pendingReservations}',
+        icon: Icons.hourglass_top_rounded,
+        color: const Color(0xFFB26A00),
+        caption: 'Awaiting your review',
+        onTap: onOpenReservations,
+      ),
+      StatCard(
+        label: 'Monthly collections',
+        value: AppHelpers.formatCompactCurrency(stats.monthlyCollections),
+        icon: Icons.payments_outlined,
+        color: scheme.tertiary,
+        caption: 'Verified this month',
+      ),
+      StatCard(
+        label: 'Overdue tenants',
+        value: '${stats.overdueTenants}',
+        icon: Icons.warning_amber_rounded,
+        color: const Color(0xFFB3261E),
+        caption: 'No payment this month',
+        onTap: onOpenOverdue,
+      ),
+    ];
+
+    // Lay the cards out in equal-height rows so they can grow with large text
+    // sizes instead of being clipped by a fixed card height.
+    const columns = 2;
+    final rows = <Widget>[];
+    for (var start = 0; start < cards.length; start += columns) {
+      final rowCards = cards.skip(start).take(columns).toList();
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (var index = 0; index < columns; index++) ...<Widget>[
+                if (index > 0) const SizedBox(width: 12),
+                Expanded(
+                  child: index < rowCards.length
+                      ? rowCards[index]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
           ),
-          StatCard(
-            label: 'Available',
-            value: '${stats.availableRooms}',
-            icon: Icons.check_circle_outline_rounded,
-            color: const Color(0xFF137A5B),
-            caption: 'Ready to reserve',
-          ),
-          StatCard(
-            label: 'Occupied',
-            value: '${stats.occupiedRooms}',
-            icon: Icons.people_outline_rounded,
-            color: const Color(0xFF2563EB),
-            caption: 'Tenants assigned',
-          ),
-          StatCard(
-            label: 'Pending requests',
-            value: '${stats.pendingReservations}',
-            icon: Icons.hourglass_top_rounded,
-            color: const Color(0xFFB26A00),
-            caption: 'Awaiting your review',
-            onTap: onOpenReservations,
-          ),
-          StatCard(
-            label: 'Monthly collections',
-            value: AppHelpers.formatCompactCurrency(stats.monthlyCollections),
-            icon: Icons.payments_outlined,
-            color: scheme.tertiary,
-            caption: 'Verified this month',
-          ),
-          StatCard(
-            label: 'Overdue tenants',
-            value: '${stats.overdueTenants}',
-            icon: Icons.warning_amber_rounded,
-            color: const Color(0xFFB3261E),
-            caption: 'No payment this month',
-            onTap: onOpenOverdue,
-          ),
-        ];
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: <Widget>[
-            for (final card in cards)
-              SizedBox(width: width, height: 142, child: card),
-          ],
-        );
-      },
-    );
+        ),
+      );
+      if (start + columns < cards.length) {
+        rows.add(const SizedBox(height: 12));
+      }
+    }
+    return Column(children: rows);
   }
 }

@@ -1,4 +1,3 @@
-import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Celebration dialog shown after a successful reservation, payment, or
@@ -38,22 +37,38 @@ class SuccessDialog extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Dialog(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Lottie.asset(
-              'assets/animations/success.json',
-              width: 150,
-              height: 150,
-              repeat: false,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.check_circle_rounded,
-                size: 104,
-                color: scheme.primary,
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.4, end: 1),
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.elasticOut,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Container(
+                width: 104,
+                height: 104,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: scheme.primary.withValues(alpha: 0.28),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 60,
+                  color: scheme.onPrimary,
+                ),
               ),
             ),
+            const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,

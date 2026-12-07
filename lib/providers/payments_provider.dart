@@ -17,6 +17,7 @@ class PaymentsProvider extends ChangeNotifier {
   List<Payment> _payments = const <Payment>[];
   bool _isLoading = true;
   String? _errorMessage;
+  int _generation = 0;
   bool _disposed = false;
 
   List<Payment> get payments => _payments;
@@ -28,22 +29,29 @@ class PaymentsProvider extends ChangeNotifier {
   void watchAll({bool force = false}) {
     if (!force && _subscription != null) return;
     _subscription?.cancel();
+    final generation = ++_generation;
     _isLoading = true;
     _errorMessage = null;
     _safeNotify();
     _subscription = _service.watchAll().listen(
       (items) {
+        if (generation != _generation) return;
         _payments = items;
         _isLoading = false;
         _errorMessage = null;
         _safeNotify();
       },
       onError: (Object error) {
+        if (generation != _generation) return;
+        logDataError(error);
+        _subscription = null;
         _errorMessage = friendlyDataMessage(error);
         _isLoading = false;
         _safeNotify();
       },
       onDone: () {
+        if (generation != _generation) return;
+        _subscription = null;
         _isLoading = false;
         _safeNotify();
       },
@@ -67,9 +75,14 @@ class PaymentsProvider extends ChangeNotifier {
       )
       .length;
 
+  /// Cancels the live stream and drops cached rows, e.g. on sign-out.
   void stop() {
+    _generation++;
     _subscription?.cancel();
     _subscription = null;
+    _payments = const <Payment>[];
+    _isLoading = false;
+    _errorMessage = null;
   }
 
   void _safeNotify() {
@@ -79,7 +92,8 @@ class PaymentsProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    stop();
+    _subscription?.cancel();
+    _subscription = null;
     super.dispose();
   }
 }

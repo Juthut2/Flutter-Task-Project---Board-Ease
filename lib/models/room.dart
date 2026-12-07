@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/helpers.dart';
+import 'room_payment_methods.dart';
 
 enum RoomStatus {
   available('available', 'Available'),
@@ -38,6 +39,7 @@ class Room {
     this.barangay = '',
     this.street = '',
     this.tenantId,
+    this.paymentMethods = const RoomPaymentMethods(),
     required this.createdAt,
   });
 
@@ -57,6 +59,7 @@ class Room {
   final String barangay;
   final String street;
   final String? tenantId;
+  final RoomPaymentMethods paymentMethods;
   final DateTime createdAt;
 
   bool get isAvailable => status == RoomStatus.available;
@@ -91,6 +94,7 @@ class Room {
       barangay: (map['barangay'] as String?)?.trim() ?? '',
       street: (map['street'] as String?)?.trim() ?? '',
       tenantId: (map['tenantId'] as String?)?.trim(),
+      paymentMethods: RoomPaymentMethods.fromMap(map['paymentMethods']),
       createdAt: AppHelpers.parseDate(map['createdAt']) ?? DateTime.now(),
     );
   }
@@ -112,6 +116,7 @@ class Room {
       'barangay': barangay.trim(),
       'street': street.trim(),
       'tenantId': tenantId,
+      'paymentMethods': paymentMethods.toMap(),
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }
@@ -134,6 +139,7 @@ class Room {
     String? street,
     String? tenantId,
     bool clearTenant = false,
+    RoomPaymentMethods? paymentMethods,
     DateTime? createdAt,
   }) {
     return Room(
@@ -153,6 +159,7 @@ class Room {
       barangay: barangay ?? this.barangay,
       street: street ?? this.street,
       tenantId: clearTenant ? null : (tenantId ?? this.tenantId),
+      paymentMethods: paymentMethods ?? this.paymentMethods,
       createdAt: createdAt ?? this.createdAt,
     );
   }

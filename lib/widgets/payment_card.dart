@@ -18,9 +18,9 @@ class PaymentCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Card(
       child: InkWell(
-        onTap: payment.proofUrl.isEmpty
-            ? null
-            : () => showProofImage(context, payment.proofUrl),
+        onTap: payment.hasProof
+            ? () => showProofImage(context, payment.proofUrl!)
+            : null,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -32,16 +32,9 @@ class PaymentCard extends StatelessWidget {
                 child: SizedBox(
                   width: 58,
                   height: 58,
-                  child: payment.proofUrl.isEmpty
-                      ? Container(
-                          color: scheme.surfaceContainerHighest,
-                          child: Icon(
-                            Icons.receipt_long_outlined,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        )
-                      : CachedNetworkImage(
-                          imageUrl: payment.proofUrl,
+                  child: payment.hasProof
+                      ? CachedNetworkImage(
+                          imageUrl: payment.proofUrl!,
                           fit: BoxFit.cover,
                           placeholder: (_, _) =>
                               Container(color: scheme.surfaceContainerHighest),
@@ -51,6 +44,17 @@ class PaymentCard extends StatelessWidget {
                               Icons.broken_image_outlined,
                               color: scheme.onSurfaceVariant,
                             ),
+                          ),
+                        )
+                      : Container(
+                          color: scheme.surfaceContainerHighest,
+                          child: Icon(
+                            payment.isCash
+                                ? Icons.payments_outlined
+                                : Icons.receipt_long_outlined,
+                            color: payment.isCash
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
                 ),
@@ -74,11 +78,19 @@ class PaymentCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      'Rent for ${AppHelpers.formatMonth(payment.month)}',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          'Rent for ${AppHelpers.formatMonth(payment.month)}',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        StatusChip.paymentMethod(payment.method),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -87,10 +99,34 @@ class PaymentCard extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
+                    if (payment.verifiedAt != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        payment.isCash
+                            ? 'Cash confirmed '
+                                  '${AppHelpers.formatDate(payment.verifiedAt)}'
+                            : 'Verified '
+                                  '${AppHelpers.formatDate(payment.verifiedAt)}',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    if (payment.status == PaymentStatus.pending &&
+                        payment.isCash) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Waiting for the owner to confirm cash receipt.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     if (payment.status == PaymentStatus.rejected) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Rejected. Submit a new proof of payment.',
+                        'Rejected. Submit a new payment.',
                         style: textTheme.bodySmall?.copyWith(
                           color: scheme.error,
                         ),

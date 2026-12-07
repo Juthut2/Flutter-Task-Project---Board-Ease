@@ -39,10 +39,12 @@ class ReservationCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 StatusChip.reservation(reservation.status),
-                const Spacer(),
                 Text(
                   AppHelpers.formatDate(reservation.createdAt),
                   style: textTheme.bodySmall?.copyWith(

@@ -120,8 +120,8 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                       provider.retry();
                       roomsProvider.retry();
                     },
-                  ),
-                if (loading)
+                  )
+                else if (loading)
                   const LoadingView(message: 'Loading maintenance requests...')
                 else if (visible.isEmpty)
                   EmptyState(

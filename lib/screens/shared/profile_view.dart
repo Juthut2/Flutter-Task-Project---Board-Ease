@@ -10,6 +10,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/image_upload_service.dart';
 import '../../widgets/complete_profile_banner.dart';
 import '../../widgets/profile_details_fields.dart';
+import '../../widgets/responsive_action_row.dart';
 import '../../widgets/user_avatar.dart';
 
 /// Profile display and editing, shared by the owner and tenant account tabs.
@@ -418,26 +419,21 @@ class _EditForm extends StatelessWidget {
                 enabled: !saving,
               ),
               const SizedBox(height: 20),
-              Row(
+              ResponsiveActionRow(
                 children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: saving ? null : onCancel,
-                      child: const Text('Cancel'),
-                    ),
+                  OutlinedButton(
+                    onPressed: saving ? null : onCancel,
+                    child: const Text('Cancel'),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: saving ? null : onSave,
-                      child: saving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Save changes'),
-                    ),
+                  FilledButton(
+                    onPressed: saving ? null : onSave,
+                    child: saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Save changes'),
                   ),
                 ],
               ),

@@ -37,17 +37,30 @@ class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
     final tenantName =
         tenants.tenantById(payment.tenantId)?.name ?? 'this tenant';
     final roomName = rooms.roomById(payment.roomId)?.name ?? 'this room';
+    final cash = payment.isCash;
+    final month = AppHelpers.formatMonth(payment.month);
+    final amount = AppHelpers.formatCurrency(payment.amount);
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(approve ? 'Verify payment?' : 'Reject payment?'),
+        title: Text(
+          approve
+              ? (cash ? 'Confirm cash received?' : 'Verify payment?')
+              : (cash ? 'Reject cash payment?' : 'Reject payment?'),
+        ),
         content: Text(
           approve
-              ? 'Mark ${AppHelpers.formatCurrency(payment.amount)} from '
-                    '$tenantName for $roomName as verified?'
-              : 'Reject the payment from $tenantName for $roomName? The '
-                    'tenant can submit a new proof.',
+              ? (cash
+                    ? 'Confirm that you received $amount in cash from '
+                          '$tenantName for $roomName ($month)? This marks the '
+                          'month as paid.'
+                    : 'Mark $amount from $tenantName for $roomName as verified?')
+              : (cash
+                    ? 'Reject the cash payment from $tenantName for $roomName? '
+                          'The month will not be marked as paid.'
+                    : 'Reject the payment from $tenantName for $roomName? The '
+                          'tenant can submit a new proof.'),
         ),
         actions: <Widget>[
           TextButton(
@@ -56,7 +69,9 @@ class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(approve ? 'Verify' : 'Reject'),
+            child: Text(
+              approve ? (cash ? 'Confirm received' : 'Verify') : 'Reject',
+            ),
           ),
         ],
       ),
@@ -70,13 +85,15 @@ class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
       if (approve) {
         await SuccessDialog.show(
           context,
-          title: 'Payment verified!',
+          title: cash ? 'Cash payment confirmed!' : 'Payment verified!',
           message:
-              '${AppHelpers.formatCurrency(payment.amount)} from $tenantName '
-              'is now recorded as paid.',
+              '$amount from $tenantName for $roomName is now recorded as paid.',
         );
       } else {
-        AppHelpers.showSnackBar(context, 'Payment rejected.');
+        AppHelpers.showSnackBar(
+          context,
+          cash ? 'Cash payment rejected.' : 'Payment rejected.',
+        );
       }
     } on PaymentFailure catch (error) {
       if (!mounted) return;
@@ -183,8 +200,8 @@ class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
                       paymentsProvider.retry();
                       roomsProvider.retry();
                     },
-                  ),
-                if (loading)
+                  )
+                else if (loading)
                   const LoadingView(message: 'Loading payments...')
                 else if (filtered.isEmpty)
                   EmptyState(

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/helpers.dart';
 import 'room_payment_methods.dart';
+import 'tenant_snapshot.dart';
 
 enum RoomStatus {
   available('available', 'Available'),
@@ -25,6 +26,7 @@ class Room {
   const Room({
     this.id = '',
     required this.ownerId,
+    this.houseId = '',
     required this.name,
     this.description = '',
     required this.monthlyRate,
@@ -39,12 +41,15 @@ class Room {
     this.barangay = '',
     this.street = '',
     this.tenantId,
+    this.tenantSnapshot = const TenantSnapshot(),
     this.paymentMethods = const RoomPaymentMethods(),
     required this.createdAt,
-  });
+    DateTime? updatedAt,
+  }) : updatedAt = updatedAt ?? createdAt;
 
   final String id;
   final String ownerId;
+  final String houseId;
   final String name;
   final String description;
   final double monthlyRate;
@@ -59,8 +64,23 @@ class Room {
   final String barangay;
   final String street;
   final String? tenantId;
+  final TenantSnapshot tenantSnapshot;
   final RoomPaymentMethods paymentMethods;
   final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// Schema alias for the room name.
+  String get roomName => name;
+
+  /// Migration-era rooms without `houseId` belong to their owner's only house.
+  String get effectiveHouseId =>
+      houseId.trim().isEmpty ? ownerId : houseId.trim();
+
+  String get tenantName => tenantSnapshot.name;
+
+  String get tenantPhone => tenantSnapshot.phone;
+
+  String? get tenantPhotoUrl => tenantSnapshot.photoUrl;
 
   bool get isAvailable => status == RoomStatus.available;
 
@@ -80,6 +100,10 @@ class Room {
     return Room(
       id: id,
       ownerId: (map['ownerId'] as String?)?.trim() ?? '',
+      houseId:
+          (map['houseId'] as String?)?.trim() ??
+          (map['ownerId'] as String?)?.trim() ??
+          '',
       name: (map['name'] as String?)?.trim() ?? '',
       description: (map['description'] as String?)?.trim() ?? '',
       monthlyRate: (map['monthlyRate'] as num?)?.toDouble() ?? 0,
@@ -94,14 +118,17 @@ class Room {
       barangay: (map['barangay'] as String?)?.trim() ?? '',
       street: (map['street'] as String?)?.trim() ?? '',
       tenantId: (map['tenantId'] as String?)?.trim(),
+      tenantSnapshot: TenantSnapshot.fromMap(map),
       paymentMethods: RoomPaymentMethods.fromMap(map['paymentMethods']),
       createdAt: AppHelpers.parseDate(map['createdAt']) ?? DateTime.now(),
+      updatedAt: AppHelpers.parseDate(map['updatedAt']),
     );
   }
 
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'ownerId': ownerId,
+      'houseId': effectiveHouseId,
       'name': name.trim(),
       'description': description.trim(),
       'monthlyRate': monthlyRate,
@@ -116,14 +143,17 @@ class Room {
       'barangay': barangay.trim(),
       'street': street.trim(),
       'tenantId': tenantId,
+      ...tenantSnapshot.toMap(),
       'paymentMethods': paymentMethods.toMap(),
       'createdAt': Timestamp.fromDate(createdAt),
+      'updatedAt': Timestamp.fromDate(updatedAt),
     };
   }
 
   Room copyWith({
     String? id,
     String? ownerId,
+    String? houseId,
     String? name,
     String? description,
     double? monthlyRate,
@@ -139,12 +169,15 @@ class Room {
     String? street,
     String? tenantId,
     bool clearTenant = false,
+    TenantSnapshot? tenantSnapshot,
     RoomPaymentMethods? paymentMethods,
     DateTime? createdAt,
+    DateTime? updatedAt,
   }) {
     return Room(
       id: id ?? this.id,
       ownerId: ownerId ?? this.ownerId,
+      houseId: houseId ?? this.houseId,
       name: name ?? this.name,
       description: description ?? this.description,
       monthlyRate: monthlyRate ?? this.monthlyRate,
@@ -159,8 +192,10 @@ class Room {
       barangay: barangay ?? this.barangay,
       street: street ?? this.street,
       tenantId: clearTenant ? null : (tenantId ?? this.tenantId),
+      tenantSnapshot: tenantSnapshot ?? this.tenantSnapshot,
       paymentMethods: paymentMethods ?? this.paymentMethods,
       createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 }

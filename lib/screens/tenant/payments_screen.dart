@@ -5,6 +5,7 @@ import '../../core/constants.dart';
 import '../../core/helpers.dart';
 import '../../core/tenant_rental.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/tenant_houses_provider.dart';
 import '../../providers/tenant_payments_provider.dart';
 import '../../providers/tenant_reservations_provider.dart';
 import '../../providers/tenant_rooms_provider.dart';
@@ -46,7 +47,10 @@ class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
   Future<void> _submitPayment(BuildContext context, TenantRental rental) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => SubmitPaymentScreen(rental: rental),
+        builder: (_) => SubmitPaymentScreen(
+          rental: rental,
+          house: context.read<TenantHousesProvider>().houseForRoom(rental.room),
+        ),
       ),
     );
   }
@@ -63,6 +67,7 @@ class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
     final roomsProvider = context.watch<TenantRoomsProvider>();
     final reservationsProvider = context.watch<TenantReservationsProvider>();
     final paymentsProvider = context.watch<TenantPaymentsProvider>();
+    final housesProvider = context.watch<TenantHousesProvider>();
     final user = context.watch<AuthProvider>().user;
     final payments = paymentsProvider.payments;
     final visiblePayments = payments.take(_visibleCount).toList();
@@ -125,11 +130,14 @@ class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
                 action: FilledButton.icon(
                   onPressed: widget.onBrowse,
                   icon: const Icon(Icons.search_rounded),
-                  label: const Text('Browse rooms'),
+                  label: const Text('Browse houses'),
                 ),
               )
             else
-              _DueCard(rental: rental),
+              _DueCard(
+                rental: rental,
+                houseName: housesProvider.houseForRoom(rental.room)?.name,
+              ),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: rental == null
@@ -183,9 +191,10 @@ class _TenantPaymentsScreenState extends State<TenantPaymentsScreen> {
 }
 
 class _DueCard extends StatelessWidget {
-  const _DueCard({required this.rental});
+  const _DueCard({required this.rental, this.houseName});
 
   final TenantRental rental;
+  final String? houseName;
 
   @override
   Widget build(BuildContext context) {
@@ -226,6 +235,16 @@ class _DueCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
+            if (houseName != null && houseName!.trim().isNotEmpty) ...[
+              Text(
+                houseName!,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+            ],
             Text(
               message,
               style: textTheme.bodySmall?.copyWith(

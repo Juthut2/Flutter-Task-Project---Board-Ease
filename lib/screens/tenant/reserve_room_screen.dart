@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/helpers.dart';
+import '../../models/boarding_house.dart';
 import '../../models/room.dart';
 import '../../providers/tenant_reservations_provider.dart';
 import '../../services/reservation_service.dart';
@@ -9,9 +10,10 @@ import '../../widgets/success_dialog.dart';
 
 /// Move-in date form that creates a pending reservation.
 class ReserveRoomScreen extends StatefulWidget {
-  const ReserveRoomScreen({super.key, required this.room});
+  const ReserveRoomScreen({super.key, required this.room, this.house});
 
   final Room room;
+  final BoardingHouse? house;
 
   @override
   State<ReserveRoomScreen> createState() => _ReserveRoomScreenState();
@@ -60,7 +62,7 @@ class _ReserveRoomScreenState extends State<ReserveRoomScreen> {
     setState(() => _busy = true);
     try {
       await context.read<TenantReservationsProvider>().create(
-        roomId: widget.room.id,
+        room: widget.room,
         moveInDate: moveInDate,
       );
       if (!mounted) return;
@@ -93,6 +95,7 @@ class _ReserveRoomScreenState extends State<ReserveRoomScreen> {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final room = widget.room;
+    final house = widget.house;
     return Scaffold(
       appBar: AppBar(title: const Text('Reserve room')),
       body: Form(
@@ -112,6 +115,16 @@ class _ReserveRoomScreenState extends State<ReserveRoomScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (house != null && house.name.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        house.name,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       room.fullAddress.isEmpty
@@ -132,12 +145,29 @@ class _ReserveRoomScreenState extends State<ReserveRoomScreen> {
                         ),
                         Expanded(
                           child: _Summary(
-                            label: 'Deposit',
-                            value: AppHelpers.formatCurrency(room.deposit),
+                            label: house == null ? 'Deposit' : 'Move-in cost',
+                            value: AppHelpers.formatCurrency(
+                              house == null
+                                  ? room.deposit
+                                  : house.moveInCost(room.monthlyRate),
+                            ),
                           ),
                         ),
                       ],
                     ),
+                    if (house != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Move-in cost covers '
+                        '${house.rules.advanceMonths} advance '
+                        '${house.rules.advanceMonths == 1 ? 'month' : 'months'} '
+                        'and ${house.rules.depositMonths} deposit '
+                        '${house.rules.depositMonths == 1 ? 'month' : 'months'}.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

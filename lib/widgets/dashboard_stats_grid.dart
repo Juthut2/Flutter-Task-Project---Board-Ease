@@ -4,17 +4,25 @@ import '../core/helpers.dart';
 import '../core/owner_stats.dart';
 import 'stat_card.dart';
 
-/// Two-column dashboard metric grid.
+/// Two-column dashboard metric grid. Every card opens the list behind it.
 class DashboardStatsGrid extends StatelessWidget {
   const DashboardStatsGrid({
     super.key,
     required this.stats,
-    required this.onOpenReservations,
+    required this.onOpenRooms,
+    required this.onOpenAvailable,
+    required this.onOpenOccupied,
+    required this.onOpenPending,
+    required this.onOpenFinance,
     required this.onOpenOverdue,
   });
 
   final OwnerStats stats;
-  final VoidCallback onOpenReservations;
+  final VoidCallback onOpenRooms;
+  final VoidCallback onOpenAvailable;
+  final VoidCallback onOpenOccupied;
+  final VoidCallback onOpenPending;
+  final VoidCallback onOpenFinance;
   final VoidCallback onOpenOverdue;
 
   @override
@@ -27,6 +35,7 @@ class DashboardStatsGrid extends StatelessWidget {
         icon: Icons.home_work_outlined,
         color: scheme.primary,
         caption: '${stats.reservedRooms} reserved',
+        onTap: onOpenRooms,
       ),
       StatCard(
         label: 'Available',
@@ -34,6 +43,7 @@ class DashboardStatsGrid extends StatelessWidget {
         icon: Icons.check_circle_outline_rounded,
         color: const Color(0xFF137A5B),
         caption: 'Ready to reserve',
+        onTap: onOpenAvailable,
       ),
       StatCard(
         label: 'Occupied',
@@ -41,6 +51,7 @@ class DashboardStatsGrid extends StatelessWidget {
         icon: Icons.people_outline_rounded,
         color: const Color(0xFF2563EB),
         caption: 'Tenants assigned',
+        onTap: onOpenOccupied,
       ),
       StatCard(
         label: 'Pending requests',
@@ -48,7 +59,7 @@ class DashboardStatsGrid extends StatelessWidget {
         icon: Icons.hourglass_top_rounded,
         color: const Color(0xFFB26A00),
         caption: 'Awaiting your review',
-        onTap: onOpenReservations,
+        onTap: onOpenPending,
       ),
       StatCard(
         label: 'Monthly collections',
@@ -56,13 +67,14 @@ class DashboardStatsGrid extends StatelessWidget {
         icon: Icons.payments_outlined,
         color: scheme.tertiary,
         caption: 'Verified this month',
+        onTap: onOpenFinance,
       ),
       StatCard(
         label: 'Overdue tenants',
         value: '${stats.overdueTenants}',
         icon: Icons.warning_amber_rounded,
         color: const Color(0xFFB3261E),
-        caption: 'No payment this month',
+        caption: 'Past due, not fully paid',
         onTap: onOpenOverdue,
       ),
     ];

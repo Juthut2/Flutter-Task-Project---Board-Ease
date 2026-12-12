@@ -196,20 +196,68 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     required String gender,
     required DateTime birthday,
+  }) {
+    return _register(
+      owner: false,
+      name: name,
+      email: email,
+      phone: phone,
+      password: password,
+      gender: gender,
+      birthday: birthday,
+    );
+  }
+
+  Future<bool> registerOwner({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String gender,
+    required DateTime birthday,
+  }) {
+    return _register(
+      owner: true,
+      name: name,
+      email: email,
+      phone: phone,
+      password: password,
+      gender: gender,
+      birthday: birthday,
+    );
+  }
+
+  Future<bool> _register({
+    required bool owner,
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String gender,
+    required DateTime birthday,
   }) async {
     _isLoading = true;
     _errorMessage = null;
     _safeNotify();
     try {
       final service = _authService ??= AuthService();
-      final credential = await service.registerTenant(
-        name: name,
-        email: email,
-        phone: phone,
-        password: password,
-        gender: gender,
-        birthday: birthday,
-      );
+      final credential = owner
+          ? await service.registerOwner(
+              name: name,
+              email: email,
+              phone: phone,
+              password: password,
+              gender: gender,
+              birthday: birthday,
+            )
+          : await service.registerTenant(
+              name: name,
+              email: email,
+              phone: phone,
+              password: password,
+              gender: gender,
+              birthday: birthday,
+            );
       final authUser = credential.user;
       if (authUser == null) {
         throw const AuthFailure('Could not create your account. Try again.');

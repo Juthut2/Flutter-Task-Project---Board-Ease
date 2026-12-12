@@ -5,6 +5,7 @@ import '../../core/helpers.dart';
 import '../../core/tenant_rental.dart';
 import '../../models/reservation.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/tenant_houses_provider.dart';
 import '../../providers/tenant_payments_provider.dart';
 import '../../providers/tenant_reservations_provider.dart';
 import '../../providers/tenant_rooms_provider.dart';
@@ -80,7 +81,10 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
   Future<void> _submitPayment(TenantRental rental) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => SubmitPaymentScreen(rental: rental),
+        builder: (_) => SubmitPaymentScreen(
+          rental: rental,
+          house: context.read<TenantHousesProvider>().houseForRoom(rental.room),
+        ),
       ),
     );
   }
@@ -98,6 +102,7 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
     final roomsProvider = context.watch<TenantRoomsProvider>();
     final reservationsProvider = context.watch<TenantReservationsProvider>();
     final paymentsProvider = context.watch<TenantPaymentsProvider>();
+    final housesProvider = context.watch<TenantHousesProvider>();
     final user = context.watch<AuthProvider>().user;
     final rooms = roomsProvider.rooms;
     final reservations = reservationsProvider.reservations;
@@ -159,6 +164,7 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
           if (rental != null) ...[
             RentalSummaryCard(
               rental: rental,
+              houseName: housesProvider.houseForRoom(rental.room)?.name,
               onSubmitPayment: () => _submitPayment(rental),
               onViewRoom: () => _openRoom(rental.room.id),
             ),
@@ -178,7 +184,7 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
               action: FilledButton.icon(
                 onPressed: widget.onBrowse,
                 icon: const Icon(Icons.search_rounded),
-                label: const Text('Browse rooms'),
+                label: const Text('Browse houses'),
               ),
             ),
           if (requests.isNotEmpty) ...[

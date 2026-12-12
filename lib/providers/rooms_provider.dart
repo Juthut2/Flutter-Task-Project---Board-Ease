@@ -16,7 +16,7 @@ class RoomsProvider extends ChangeNotifier {
   List<Room> _rooms = const <Room>[];
   bool _isLoading = true;
   String? _errorMessage;
-  String? _ownerId;
+  String? _houseId;
   bool _disposed = false;
 
   List<Room> get rooms => _rooms;
@@ -25,15 +25,17 @@ class RoomsProvider extends ChangeNotifier {
 
   String? get errorMessage => _errorMessage;
 
-  void watchOwnerRooms(String ownerId, {bool force = false}) {
-    if (!force && _ownerId == ownerId && _subscription != null) return;
-    _ownerId = ownerId;
+  /// Watches only the rooms of the selected boarding house.
+  void watchHouse(String houseId, {bool force = false}) {
+    if (houseId.isEmpty) return;
+    if (!force && _houseId == houseId && _subscription != null) return;
+    _houseId = houseId;
     _subscription?.cancel();
     _isLoading = true;
     _errorMessage = null;
     _safeNotify();
     _subscription = _service
-        .watchOwnerRooms(ownerId)
+        .watchHouseRooms(houseId)
         .listen(
           (rooms) {
             _rooms = rooms;
@@ -54,9 +56,9 @@ class RoomsProvider extends ChangeNotifier {
   }
 
   void retry() {
-    final ownerId = _ownerId;
-    if (ownerId == null) return;
-    watchOwnerRooms(ownerId, force: true);
+    final houseId = _houseId;
+    if (houseId == null) return;
+    watchHouse(houseId, force: true);
   }
 
   Future<void> createRoom(Room room) => _service.createRoom(room);
@@ -75,6 +77,10 @@ class RoomsProvider extends ChangeNotifier {
   void stop() {
     _subscription?.cancel();
     _subscription = null;
+    _houseId = null;
+    _rooms = const <Room>[];
+    _isLoading = true;
+    _errorMessage = null;
   }
 
   void _safeNotify() {

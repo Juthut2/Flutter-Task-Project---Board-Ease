@@ -5,6 +5,7 @@ import '../../core/constants.dart';
 import '../../core/helpers.dart';
 import '../../models/room.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/boarding_house_provider.dart';
 import '../../providers/rooms_provider.dart';
 import '../../services/room_service.dart';
 import '../../widgets/empty_state.dart';
@@ -19,14 +20,23 @@ class RoomsScreen extends StatefulWidget {
   const RoomsScreen({super.key});
 
   @override
-  State<RoomsScreen> createState() => _RoomsScreenState();
+  State<RoomsScreen> createState() => RoomsScreenState();
 }
 
-class _RoomsScreenState extends State<RoomsScreen> {
+class RoomsScreenState extends State<RoomsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   RoomStatus? _statusFilter;
   int _visibleCount = AppConstants.pageSize;
+
+  /// Used by the dashboard metric cards to preselect a status chip.
+  void setStatusFilter(RoomStatus? status) {
+    if (!mounted) return;
+    setState(() {
+      _statusFilter = status;
+      _visibleCount = AppConstants.pageSize;
+    });
+  }
 
   @override
   void dispose() {
@@ -47,9 +57,11 @@ class _RoomsScreenState extends State<RoomsScreen> {
   Future<void> _openForm({Room? room}) async {
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
+    final houseId = context.read<BoardingHouseProvider>().selectedHouseId;
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => RoomFormScreen(ownerId: user.uid, room: room),
+        builder: (_) =>
+            RoomFormScreen(ownerId: user.uid, room: room, houseId: houseId),
       ),
     );
   }

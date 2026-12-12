@@ -14,17 +14,12 @@ import 'package:rosalada_project_board_ease/widgets/owner_quick_actions.dart';
 import 'package:rosalada_project_board_ease/widgets/rental_summary_card.dart';
 import 'package:rosalada_project_board_ease/widgets/status_chip.dart';
 
-Widget _frame(
-  Widget child, {
-  double width = 280,
-  double textScale = 1.3,
-}) {
+Widget _frame(Widget child, {double width = 280, double textScale = 1.3}) {
   return MaterialApp(
     theme: AppTheme.light,
     builder: (context, appChild) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(textScale),
-      ),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
       child: appChild!,
     ),
     home: Scaffold(
@@ -77,7 +72,11 @@ void main() {
       _frame(
         DashboardStatsGrid(
           stats: stats,
-          onOpenReservations: () {},
+          onOpenRooms: () {},
+          onOpenAvailable: () {},
+          onOpenOccupied: () {},
+          onOpenPending: () {},
+          onOpenFinance: () {},
           onOpenOverdue: () {},
         ),
       ),
@@ -95,9 +94,13 @@ void main() {
     await tester.pumpWidget(
       _frame(
         OwnerQuickActions(
-          pendingRequests: 12,
+          pendingReservations: 12,
+          pendingPayments: 3,
+          pendingMaintenance: 2,
           onAddRoom: () {},
-          onOpenRequests: () {},
+          onReviewReservations: () {},
+          onVerifyPayments: () {},
+          onMaintenance: () {},
         ),
       ),
     );
@@ -105,12 +108,17 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final addRoom = find.widgetWithText(FilledButton, 'Add room');
-    final requests = find.widgetWithText(OutlinedButton, 'Requests (12)');
+    final reservations = find.widgetWithText(
+      OutlinedButton,
+      'Reservations (12)',
+    );
     expect(addRoom, findsOneWidget);
-    expect(requests, findsOneWidget);
+    expect(reservations, findsOneWidget);
     // Side-by-side buttons would be about half this width.
     expect(tester.getSize(addRoom).width, greaterThan(200));
-    expect(tester.getSize(requests).width, greaterThan(200));
+    expect(tester.getSize(reservations).width, greaterThan(200));
+    expect(find.text('Verify payments (3)'), findsOneWidget);
+    expect(find.text('Maintenance (2)'), findsOneWidget);
   });
 
   testWidgets('rental summary actions stack on a narrow phone', (tester) async {

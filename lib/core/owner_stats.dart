@@ -1,3 +1,4 @@
+import '../models/boarding_house.dart';
 import '../models/payment.dart';
 import '../models/reservation.dart';
 import '../models/room.dart';
@@ -29,6 +30,7 @@ class OwnerStats {
     required List<Room> rooms,
     required List<Reservation> reservations,
     required List<Payment> payments,
+    HouseRules rules = const HouseRules(),
     DateTime? now,
   }) {
     final clock = now ?? DateTime.now();
@@ -62,23 +64,38 @@ class OwnerStats {
 
     var collections = 0.0;
     for (final payment in ownerPayments) {
-      if (payment.status == PaymentStatus.verified && payment.month == month) {
+      if (payment.status == PaymentStatus.verified &&
+          payment.month == month &&
+          !payment.isMoveIn &&
+          !payment.paymentTypeNeedsReview) {
         collections += payment.amount;
       }
     }
+
+    // Rent becomes overdue only after the house's due day plus grace period.
+    // A partial verified payment is not enough to clear the month.
+    final due = DateTime(clock.year, clock.month, rules.dueDay);
+    final graceEnd = due.add(Duration(days: rules.graceDays + 1));
+    final pastGrace = !clock.isBefore(graceEnd);
 
     final overdueRooms = <Room>[];
     for (final room in rooms) {
       if (room.status != RoomStatus.occupied || room.tenantId == null) {
         continue;
       }
-      final paid = ownerPayments.any(
-        (payment) =>
-            payment.roomId == room.id &&
+      if (!pastGrace) continue;
+
+      var paid = 0.0;
+      for (final payment in ownerPayments) {
+        if (payment.roomId == room.id &&
             payment.status == PaymentStatus.verified &&
-            payment.month == month,
-      );
-      if (paid) continue;
+            payment.month == month &&
+            !payment.isMoveIn &&
+            !payment.paymentTypeNeedsReview) {
+          paid += payment.amount;
+        }
+      }
+      if (paid >= room.monthlyRate - 0.01) continue;
 
       Reservation? latestApproved;
       for (final item in ownerReservations) {

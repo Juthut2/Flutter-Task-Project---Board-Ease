@@ -28,6 +28,7 @@ dependencies:
   # UI and formatting
   intl: ^0.20.3
   google_sign_in: ^7.2.0
+  fl_chart: ^1.3.2
 
 dev_dependencies:
   flutter_test:

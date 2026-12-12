@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/helpers.dart';
 import '../../core/tenant_rental.dart';
 import '../../core/validators.dart';
+import '../../models/boarding_house.dart';
 import '../../models/payment.dart';
 import '../../providers/tenant_payments_provider.dart';
 import '../../services/payment_service.dart';
@@ -13,9 +14,10 @@ import '../../widgets/success_dialog.dart';
 
 /// Form for submitting a proof of payment for owner verification.
 class SubmitPaymentScreen extends StatefulWidget {
-  const SubmitPaymentScreen({super.key, required this.rental});
+  const SubmitPaymentScreen({super.key, required this.rental, this.house});
 
   final TenantRental rental;
+  final BoardingHouse? house;
 
   @override
   State<SubmitPaymentScreen> createState() => _SubmitPaymentScreenState();
@@ -28,8 +30,14 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
   late final List<PaymentMethod> _methods;
   late String _month;
   late PaymentMethod _method;
+  PaymentType _paymentType = PaymentType.monthly;
   String? _proofUrl;
   bool _busy = false;
+
+  double get _moveInCost {
+    final rules = widget.house?.rules ?? const HouseRules();
+    return rules.moveInCost(widget.rental.room.monthlyRate);
+  }
 
   @override
   void initState() {
@@ -62,6 +70,18 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
     super.dispose();
   }
 
+  void _changePaymentType(PaymentType? value) {
+    if (value == null || value == _paymentType) return;
+    setState(() {
+      _paymentType = value;
+      _amountController.text =
+          (value == PaymentType.moveIn
+                  ? _moveInCost
+                  : widget.rental.room.monthlyRate)
+              .toStringAsFixed(2);
+    });
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final method = _method;
@@ -78,7 +98,9 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
     final payments = context.read<TenantPaymentsProvider>().payments;
     final existing = payments.where(
       (payment) =>
-          payment.roomId == widget.rental.room.id && payment.month == _month,
+          payment.roomId == widget.rental.room.id &&
+          payment.month == _month &&
+          payment.paymentType == _paymentType,
     );
     if (existing.any((payment) => payment.status == PaymentStatus.verified)) {
       AppHelpers.showSnackBar(
@@ -106,8 +128,11 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
     try {
       await context.read<TenantPaymentsProvider>().submit(
         roomId: widget.rental.room.id,
+        houseId: widget.rental.room.effectiveHouseId,
+        ownerId: widget.rental.room.ownerId,
         amount: amount,
         month: _month,
+        paymentType: _paymentType,
         method: method,
         proofUrl: method.requiresProof ? proofUrl : null,
       );
@@ -144,6 +169,7 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final room = widget.rental.room;
+    final house = widget.house;
     return Scaffold(
       appBar: AppBar(title: const Text('Submit payment')),
       body: Form(
@@ -163,9 +189,26 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (house != null && house.name.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        house.name,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       'Monthly rent ${AppHelpers.formatCurrency(room.monthlyRate)}',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Move-in cost ${AppHelpers.formatCurrency(_moveInCost)}',
                       style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -188,12 +231,48 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
               validator: (value) => Validators.amount(value, field: 'Amount'),
             ),
             const SizedBox(height: 14),
+            DropdownButtonFormField<PaymentType>(
+              initialValue: _paymentType,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Payment type',
+                prefixIcon: Icon(Icons.category_outlined),
+              ),
+              items: PaymentType.values
+                  .map(
+                    (type) => DropdownMenuItem<PaymentType>(
+                      value: type,
+                      child: Text(type.label),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _busy ? null : _changePaymentType,
+            ),
+            if (_paymentType == PaymentType.moveIn) ...[
+              const SizedBox(height: 10),
+              Card(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'Move-in payment covers advance rent and deposit. '
+                    'It is separate from your monthly rent records.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _month,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Rent month',
-                prefixIcon: Icon(Icons.calendar_month_outlined),
+              decoration: InputDecoration(
+                labelText: _paymentType == PaymentType.moveIn
+                    ? 'Move-in month'
+                    : 'Rent month',
+                prefixIcon: const Icon(Icons.calendar_month_outlined),
               ),
               items: _months
                   .map(

@@ -2,16 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rosalada_project_board_ease/models/app_user.dart';
+import 'package:rosalada_project_board_ease/models/boarding_house.dart';
 import 'package:rosalada_project_board_ease/models/maintenance_request.dart';
 import 'package:rosalada_project_board_ease/models/payment.dart';
 import 'package:rosalada_project_board_ease/models/reservation.dart';
 import 'package:rosalada_project_board_ease/models/room.dart';
 import 'package:rosalada_project_board_ease/providers/auth_provider.dart';
+import 'package:rosalada_project_board_ease/providers/tenant_houses_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_maintenance_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_payments_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_reservations_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_rooms_provider.dart';
 import 'package:rosalada_project_board_ease/screens/tenant/tenant_shell.dart';
+import 'package:rosalada_project_board_ease/services/boarding_house_service.dart';
 import 'package:rosalada_project_board_ease/services/maintenance_service.dart';
 import 'package:rosalada_project_board_ease/services/payment_service.dart';
 import 'package:rosalada_project_board_ease/services/reservation_service.dart';
@@ -84,6 +87,16 @@ class _FakeMaintenanceService implements MaintenanceService {
       throw UnimplementedError(invocation.memberName.toString());
 }
 
+class _FakeHouseService implements BoardingHouseService {
+  @override
+  Stream<List<BoardingHouse>> watchHouses() =>
+      const Stream<List<BoardingHouse>>.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
 void main() {
   final tenant = AppUser(
     uid: 'tenant-1',
@@ -121,6 +134,9 @@ void main() {
         ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(tenant)),
         ChangeNotifierProvider<TenantRoomsProvider>(
           create: (_) => TenantRoomsProvider(service: _FakeRoomService([room])),
+        ),
+        ChangeNotifierProvider<TenantHousesProvider>(
+          create: (_) => TenantHousesProvider(service: _FakeHouseService()),
         ),
         ChangeNotifierProvider<TenantReservationsProvider>(
           create: (_) => TenantReservationsProvider(

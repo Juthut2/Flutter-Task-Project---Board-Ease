@@ -115,8 +115,52 @@ class AuthService {
     );
   }
 
-  /// Registers a tenant. The client never creates owner accounts.
+  /// Registers a tenant account.
   Future<UserCredential> registerTenant({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String gender,
+    required DateTime birthday,
+  }) {
+    return _registerUser(
+      role: UserRole.tenant,
+      name: name,
+      email: email,
+      phone: phone,
+      password: password,
+      gender: gender,
+      birthday: birthday,
+    );
+  }
+
+  /// Registers an owner account.
+  ///
+  /// The role is written once during account creation and the security rules
+  /// make it immutable afterwards. For a fully trusted role assignment, move
+  /// this write to a Cloud Function (see docs/firestore_schema.md).
+  Future<UserCredential> registerOwner({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String gender,
+    required DateTime birthday,
+  }) {
+    return _registerUser(
+      role: UserRole.owner,
+      name: name,
+      email: email,
+      phone: phone,
+      password: password,
+      gender: gender,
+      birthday: birthday,
+    );
+  }
+
+  Future<UserCredential> _registerUser({
+    required UserRole role,
     required String name,
     required String email,
     required String phone,
@@ -142,7 +186,7 @@ class AuthService {
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
-        role: UserRole.tenant,
+        role: role,
         createdAt: DateTime.now(),
         gender: gender,
         birthday: birthday,

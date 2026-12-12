@@ -18,6 +18,8 @@ class ReservationsProvider extends ChangeNotifier {
   List<Reservation> _reservations = const <Reservation>[];
   bool _isLoading = true;
   String? _errorMessage;
+  String? _houseId;
+  String? _ownerId;
   bool _disposed = false;
 
   List<Reservation> get reservations => _reservations;
@@ -26,32 +28,52 @@ class ReservationsProvider extends ChangeNotifier {
 
   String? get errorMessage => _errorMessage;
 
-  void watchAll({bool force = false}) {
-    if (!force && _subscription != null) return;
+  /// Watches only the reservations that belong to [houseId].
+  void watchHouse(
+    String houseId, {
+    required String ownerId,
+    bool force = false,
+  }) {
+    if (houseId.isEmpty || ownerId.isEmpty) return;
+    if (!force &&
+        _houseId == houseId &&
+        _ownerId == ownerId &&
+        _subscription != null) {
+      return;
+    }
+    _houseId = houseId;
+    _ownerId = ownerId;
     _subscription?.cancel();
     _isLoading = true;
     _errorMessage = null;
     _safeNotify();
-    _subscription = _service.watchAll().listen(
-      (items) {
-        _reservations = items;
-        _isLoading = false;
-        _errorMessage = null;
-        _safeNotify();
-      },
-      onError: (Object error) {
-        _errorMessage = friendlyDataMessage(error);
-        _isLoading = false;
-        _safeNotify();
-      },
-      onDone: () {
-        _isLoading = false;
-        _safeNotify();
-      },
-    );
+    _subscription = _service
+        .watchHouseReservations(houseId, ownerId: ownerId)
+        .listen(
+          (items) {
+            _reservations = items;
+            _isLoading = false;
+            _errorMessage = null;
+            _safeNotify();
+          },
+          onError: (Object error) {
+            _errorMessage = friendlyDataMessage(error);
+            _isLoading = false;
+            _safeNotify();
+          },
+          onDone: () {
+            _isLoading = false;
+            _safeNotify();
+          },
+        );
   }
 
-  void retry() => watchAll(force: true);
+  void retry() {
+    final houseId = _houseId;
+    final ownerId = _ownerId;
+    if (houseId == null || ownerId == null) return;
+    watchHouse(houseId, ownerId: ownerId, force: true);
+  }
 
   List<Reservation> forRooms(List<Room> rooms) {
     final roomIds = rooms.map((room) => room.id).toSet();
@@ -73,6 +95,11 @@ class ReservationsProvider extends ChangeNotifier {
   void stop() {
     _subscription?.cancel();
     _subscription = null;
+    _houseId = null;
+    _ownerId = null;
+    _reservations = const <Reservation>[];
+    _isLoading = true;
+    _errorMessage = null;
   }
 
   void _safeNotify() {

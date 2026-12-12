@@ -70,9 +70,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _openRegister() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+  void _openRegister({bool owner = false}) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RegisterScreen(isOwner: owner)),
+    );
   }
 
   @override
@@ -200,7 +201,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
-                              'New tenant?',
+                              'New to BoardEase?',
                               style: textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -210,30 +211,26 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      OutlinedButton(
-                        onPressed: busy ? null : _openRegister,
-                        child: const Text('Create tenant account'),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : () => _openRegister(),
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('Create tenant account'),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Icon(
-                            Icons.info_outline_rounded,
-                            size: 18,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Owner accounts are created by the property '
-                              'manager. Tenants can register here.',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 12),
+                      Text(
+                        'Are you a property owner?',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      FilledButton.tonalIcon(
+                        onPressed: busy
+                            ? null
+                            : () => _openRegister(owner: true),
+                        icon: const Icon(Icons.admin_panel_settings_outlined),
+                        label: const Text('Create owner account'),
                       ),
                     ],
                   ),

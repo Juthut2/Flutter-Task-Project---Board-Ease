@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import '../models/payment.dart';
+import '../models/tenant_snapshot.dart';
 import '../services/data_errors.dart';
 import '../services/payment_service.dart';
 
@@ -24,6 +25,7 @@ class TenantPaymentsProvider extends ChangeNotifier {
   bool _isLoading = true;
   String? _errorMessage;
   String? _tenantId;
+  AppUser? _user;
   int _generation = 0;
   bool _disposed = false;
 
@@ -40,9 +42,11 @@ class TenantPaymentsProvider extends ChangeNotifier {
   /// cached payment on sign-out or when an owner is signed in.
   void syncWithUser(AppUser? user) {
     if (user == null || !user.isTenant || user.uid.isEmpty) {
+      _user = null;
       _clear();
       return;
     }
+    _user = user;
     if (user.uid == _tenantId) return;
     _payments = const <Payment>[];
     _tenantId = user.uid;
@@ -105,6 +109,7 @@ class TenantPaymentsProvider extends ChangeNotifier {
       return;
     }
     _tenantId = null;
+    _user = null;
     _subscription?.cancel();
     _subscription = null;
     _generation++;
@@ -116,21 +121,29 @@ class TenantPaymentsProvider extends ChangeNotifier {
 
   Future<void> submit({
     required String roomId,
+    required String houseId,
+    required String ownerId,
     required double amount,
     required String month,
+    required PaymentType paymentType,
     required PaymentMethod method,
     String? proofUrl,
   }) {
     final tenantId = _tenantId;
-    if (tenantId == null) {
+    final user = _user;
+    if (tenantId == null || user == null) {
       throw const PaymentFailure('Sign in again to submit a payment.');
     }
     return _client.submitPayment(
       Payment(
         roomId: roomId,
+        houseId: houseId,
+        ownerId: ownerId,
         tenantId: tenantId,
+        tenantSnapshot: TenantSnapshot.fromUser(user),
         amount: amount,
         month: month,
+        paymentType: paymentType,
         method: method,
         proofUrl: proofUrl,
         status: PaymentStatus.pending,

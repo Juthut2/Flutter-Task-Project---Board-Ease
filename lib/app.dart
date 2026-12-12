@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import 'core/constants.dart';
 import 'core/theme.dart';
 import 'providers/auth_provider.dart';
+import 'providers/boarding_house_provider.dart';
 import 'providers/maintenance_provider.dart';
 import 'providers/payments_provider.dart';
 import 'providers/reservations_provider.dart';
 import 'providers/rooms_provider.dart';
+import 'providers/tenant_houses_provider.dart';
 import 'providers/tenant_maintenance_provider.dart';
 import 'providers/tenant_payments_provider.dart';
 import 'providers/tenant_reservations_provider.dart';
@@ -40,17 +42,44 @@ class _BoardEaseAppState extends State<BoardEaseApp> {
         ChangeNotifierProvider<PaymentsProvider>(
           create: (_) => PaymentsProvider(),
         ),
-        ChangeNotifierProvider<TenantsProvider>(
+        ChangeNotifierProxyProvider<RoomsProvider, TenantsProvider>(
           create: (_) => TenantsProvider(),
+          update: (_, rooms, tenants) {
+            final directory = tenants ?? TenantsProvider();
+            directory.syncFromRooms(rooms.rooms);
+            return directory;
+          },
         ),
         ChangeNotifierProvider<MaintenanceProvider>(
           create: (_) => MaintenanceProvider(),
         ),
+        ChangeNotifierProxyProvider<AuthProvider, BoardingHouseProvider>(
+          lazy: false,
+          create: (_) => BoardingHouseProvider(),
+          update: (_, auth, provider) {
+            final houses = provider ?? BoardingHouseProvider();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              houses.syncWithUser(auth.user);
+            });
+            return houses;
+          },
+        ),
         ChangeNotifierProvider<TenantRoomsProvider>(
           create: (_) => TenantRoomsProvider(),
         ),
-        ChangeNotifierProvider<TenantReservationsProvider>(
+        ChangeNotifierProvider<TenantHousesProvider>(
+          create: (_) => TenantHousesProvider(),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, TenantReservationsProvider>(
+          lazy: false,
           create: (_) => TenantReservationsProvider(),
+          update: (_, auth, provider) {
+            final reservations = provider ?? TenantReservationsProvider();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              reservations.syncWithUser(auth.user);
+            });
+            return reservations;
+          },
         ),
         ChangeNotifierProxyProvider<AuthProvider, TenantPaymentsProvider>(
           lazy: false,

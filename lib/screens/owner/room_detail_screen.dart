@@ -107,7 +107,10 @@ class RoomDetailScreen extends StatelessWidget {
     final owner = context.watch<AuthProvider>().user;
     final tenant = room.tenantId == null
         ? null
-        : context.watch<TenantsProvider>().tenantById(room.tenantId!);
+        : context.watch<TenantsProvider>().tenantFor(
+            room.tenantId!,
+            room.tenantSnapshot,
+          );
 
     return Scaffold(
       appBar: AppBar(

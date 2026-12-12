@@ -116,7 +116,11 @@ class OwnerPaymentCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Rent for ${AppHelpers.formatMonth(payment.month)}',
+                        payment.isMoveIn
+                            ? 'Move-in payment for '
+                                  '${AppHelpers.formatMonth(payment.month)}'
+                            : 'Rent for '
+                                  '${AppHelpers.formatMonth(payment.month)}',
                         style: textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -179,7 +183,7 @@ class OwnerPaymentCard extends StatelessWidget {
                   label: const Text('View proof'),
                 ),
               ),
-            ] else if (payment.isCash) ...[
+            ] else if (payment.isCash && pending) ...[
               const SizedBox(height: 10),
               Row(
                 children: <Widget>[

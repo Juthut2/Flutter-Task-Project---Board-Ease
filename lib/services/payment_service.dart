@@ -21,16 +21,30 @@ class PaymentService {
 
   final FirebaseFirestore _firestore;
 
-  Stream<List<Payment>> watchAll() {
+  /// Live payments for one boarding house, newest first.
+  ///
+  /// Both `ownerId` and `houseId` are filters so the query matches the
+  /// security rules. The pair needs a composite index (see
+  /// `firestore.indexes.json`).
+  Stream<List<Payment>> watchHousePayments(
+    String houseId, {
+    required String ownerId,
+  }) {
+    if (ownerId.trim().isEmpty || houseId.trim().isEmpty) {
+      return Stream<List<Payment>>.value(const <Payment>[]);
+    }
     return _firestore
         .collection(AppConstants.paymentsCollection)
-        .orderBy('createdAt', descending: true)
+        .where('ownerId', isEqualTo: ownerId)
+        .where('houseId', isEqualTo: houseId)
         .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
+        .map((snapshot) {
+          final payments = snapshot.docs
               .map((doc) => Payment.fromMap(doc.id, doc.data()))
-              .toList(),
-        );
+              .toList();
+          payments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return payments;
+        });
   }
 
   /// Live payment history for one tenant, newest first.
@@ -53,7 +67,10 @@ class PaymentService {
   /// Cash needs no proof image and is always created as pending so it can
   /// never be auto-verified. Online methods still require a Cloudinary proof.
   Future<void> submitPayment(Payment payment) async {
-    if (payment.roomId.isEmpty || payment.tenantId.isEmpty) {
+    if (payment.roomId.isEmpty ||
+        payment.houseId.isEmpty ||
+        payment.ownerId.isEmpty ||
+        payment.tenantId.isEmpty) {
       throw const PaymentFailure('This payment could not be prepared.');
     }
     if (payment.amount <= 0) {

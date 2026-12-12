@@ -9,6 +9,7 @@ import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/image_upload_service.dart';
 import '../../widgets/complete_profile_banner.dart';
+import '../../widgets/owner_house_card.dart';
 import '../../widgets/profile_details_fields.dart';
 import '../../widgets/responsive_action_row.dart';
 import '../../widgets/user_avatar.dart';
@@ -316,6 +317,8 @@ class _ProfileViewState extends State<ProfileView> {
               ),
             ),
           ),
+        const SizedBox(height: 16),
+        if (user.isOwner) const OwnerHouseCard(),
         const SizedBox(height: 24),
         OutlinedButton.icon(
           onPressed: auth.isLoading ? null : _confirmSignOut,

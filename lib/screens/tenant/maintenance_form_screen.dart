@@ -40,6 +40,8 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
     try {
       await context.read<TenantMaintenanceProvider>().create(
         roomId: widget.rental.room.id,
+        houseId: widget.rental.room.effectiveHouseId,
+        ownerId: widget.rental.room.ownerId,
         title: _titleController.text,
         description: _descriptionController.text,
         photoUrl: _photoUrl,

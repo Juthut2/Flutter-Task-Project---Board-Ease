@@ -19,13 +19,22 @@ class MaintenanceScreen extends StatefulWidget {
   const MaintenanceScreen({super.key});
 
   @override
-  State<MaintenanceScreen> createState() => _MaintenanceScreenState();
+  State<MaintenanceScreen> createState() => MaintenanceScreenState();
 }
 
-class _MaintenanceScreenState extends State<MaintenanceScreen> {
+class MaintenanceScreenState extends State<MaintenanceScreen> {
   MaintenanceStatus? _filter = MaintenanceStatus.pending;
   String? _busyId;
   int _visibleCount = AppConstants.pageSize;
+
+  /// Requests opened from the dashboard always start in the pending queue.
+  void showPending() {
+    if (!mounted) return;
+    setState(() {
+      _filter = MaintenanceStatus.pending;
+      _visibleCount = AppConstants.pageSize;
+    });
+  }
 
   Future<void> _update(
     MaintenanceRequest request,
@@ -141,10 +150,15 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                           roomsProvider.roomById(request.roomId)?.name ??
                           'Room removed',
                       tenantName:
-                          tenantsProvider.tenantById(request.tenantId)?.name ??
+                          tenantsProvider
+                              .tenantFor(
+                                request.tenantId,
+                                request.tenantSnapshot,
+                              )
+                              ?.name ??
                           'Tenant',
                       tenantPhotoUrl: tenantsProvider
-                          .tenantById(request.tenantId)
+                          .tenantFor(request.tenantId, request.tenantSnapshot)
                           ?.photoUrl,
                       busy: _busyId == request.id,
                       onStatusChanged: (status) => _update(request, status),

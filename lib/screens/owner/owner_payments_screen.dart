@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/helpers.dart';
 import '../../core/owner_stats.dart';
+import '../../models/boarding_house.dart';
 import '../../models/payment.dart';
+import '../../providers/boarding_house_provider.dart';
 import '../../providers/payments_provider.dart';
 import '../../providers/reservations_provider.dart';
 import '../../providers/rooms_provider.dart';
@@ -23,19 +25,29 @@ class OwnerPaymentsScreen extends StatefulWidget {
   const OwnerPaymentsScreen({super.key});
 
   @override
-  State<OwnerPaymentsScreen> createState() => _OwnerPaymentsScreenState();
+  State<OwnerPaymentsScreen> createState() => OwnerPaymentsScreenState();
 }
 
-class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
+class OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
   PaymentStatus? _filter = PaymentStatus.pending;
   String? _busyId;
   int _visibleCount = AppConstants.pageSize;
+
+  /// Payments opened from the dashboard always start in the review queue.
+  void showPending() {
+    if (!mounted) return;
+    setState(() {
+      _filter = PaymentStatus.pending;
+      _visibleCount = AppConstants.pageSize;
+    });
+  }
 
   Future<void> _decide(Payment payment, {required bool approve}) async {
     final rooms = context.read<RoomsProvider>();
     final tenants = context.read<TenantsProvider>();
     final tenantName =
-        tenants.tenantById(payment.tenantId)?.name ?? 'this tenant';
+        tenants.tenantFor(payment.tenantId, payment.tenantSnapshot)?.name ??
+        'this tenant';
     final roomName = rooms.roomById(payment.roomId)?.name ?? 'this room';
     final cash = payment.isCash;
     final month = AppHelpers.formatMonth(payment.month);
@@ -122,11 +134,15 @@ class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
     final roomsProvider = context.watch<RoomsProvider>();
     final tenantsProvider = context.watch<TenantsProvider>();
     final reservationsProvider = context.watch<ReservationsProvider>();
+    final rules =
+        context.watch<BoardingHouseProvider>().house?.rules ??
+        const HouseRules();
 
     final stats = OwnerStats.compute(
       rooms: roomsProvider.rooms,
       reservations: reservationsProvider.reservations,
       payments: paymentsProvider.payments,
+      rules: rules,
     );
     final roomIds = roomsProvider.rooms.map((room) => room.id).toSet();
     final ownerPayments = paymentsProvider.payments
@@ -137,10 +153,7 @@ class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
         .toList();
     final visible = filtered.take(_visibleCount).toList();
     final remaining = filtered.length - visible.length;
-    final error =
-        paymentsProvider.errorMessage ??
-        roomsProvider.errorMessage ??
-        tenantsProvider.errorMessage;
+    final error = paymentsProvider.errorMessage ?? roomsProvider.errorMessage;
     final loading =
         (paymentsProvider.isLoading && ownerPayments.isEmpty) ||
         (roomsProvider.isLoading && roomsProvider.rooms.isEmpty);
@@ -219,10 +232,15 @@ class _OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
                     OwnerPaymentCard(
                       payment: payment,
                       tenantName:
-                          tenantsProvider.tenantById(payment.tenantId)?.name ??
+                          tenantsProvider
+                              .tenantFor(
+                                payment.tenantId,
+                                payment.tenantSnapshot,
+                              )
+                              ?.name ??
                           'Tenant',
                       tenantPhotoUrl: tenantsProvider
-                          .tenantById(payment.tenantId)
+                          .tenantFor(payment.tenantId, payment.tenantSnapshot)
                           ?.photoUrl,
                       roomName:
                           roomsProvider.roomById(payment.roomId)?.name ??

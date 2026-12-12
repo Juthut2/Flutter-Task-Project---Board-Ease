@@ -84,7 +84,11 @@ class PaymentCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         Text(
-                          'Rent for ${AppHelpers.formatMonth(payment.month)}',
+                          payment.isMoveIn
+                              ? 'Move-in payment for '
+                                    '${AppHelpers.formatMonth(payment.month)}'
+                              : 'Rent for '
+                                    '${AppHelpers.formatMonth(payment.month)}',
                           style: textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),

@@ -10,11 +10,13 @@ class RentalSummaryCard extends StatelessWidget {
   const RentalSummaryCard({
     super.key,
     required this.rental,
+    this.houseName,
     required this.onSubmitPayment,
     required this.onViewRoom,
   });
 
   final TenantRental rental;
+  final String? houseName;
   final VoidCallback onSubmitPayment;
   final VoidCallback onViewRoom;
 
@@ -44,6 +46,18 @@ class RentalSummaryCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
+            if (houseName != null && houseName!.trim().isNotEmpty) ...[
+              Text(
+                houseName!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+            ],
             Text(
               rental.room.fullAddress.isEmpty
                   ? 'Address not set'

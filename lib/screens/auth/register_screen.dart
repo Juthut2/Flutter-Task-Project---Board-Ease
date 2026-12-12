@@ -9,7 +9,11 @@ import '../../widgets/password_field.dart';
 import '../../widgets/profile_details_fields.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.isOwner = false});
+
+  /// Owner registration creates an owner profile; tenant registration keeps
+  /// creating tenant-only accounts.
+  final bool isOwner;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -45,14 +49,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     final auth = context.read<AuthProvider>();
     setState(() => _submitting = true);
-    final success = await auth.registerTenant(
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
-      phone: _phoneController.text.trim(),
-      password: _passwordController.text.trim(),
-      gender: gender,
-      birthday: birthday,
-    );
+    final success = widget.isOwner
+        ? await auth.registerOwner(
+            name: _nameController.text.trim(),
+            email: _emailController.text.trim(),
+            phone: _phoneController.text.trim(),
+            password: _passwordController.text.trim(),
+            gender: gender,
+            birthday: birthday,
+          )
+        : await auth.registerTenant(
+            name: _nameController.text.trim(),
+            email: _emailController.text.trim(),
+            phone: _phoneController.text.trim(),
+            password: _passwordController.text.trim(),
+            gender: gender,
+            birthday: birthday,
+          );
     if (!mounted) return;
     setState(() => _submitting = false);
     if (success) {
@@ -89,7 +102,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final busy = _submitting || auth.isLoading;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create tenant account')),
+      appBar: AppBar(
+        title: Text(
+          widget.isOwner ? 'Create owner account' : 'Create tenant account',
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -102,15 +119,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Text(
-                      'Join BoardEase',
+                      widget.isOwner
+                          ? 'Manage your properties'
+                          : 'Join BoardEase',
                       style: textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Create a tenant account to browse rooms and reserve '
-                      'your next home.',
+                      widget.isOwner
+                          ? 'Create an owner account to set up your boarding '
+                                'houses, rooms, and rental policies.'
+                          : 'Create a tenant account to browse rooms and '
+                                'reserve your next home.',
                       style: textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -218,28 +240,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             )
                           : const Text('Create account'),
                     ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: <Widget>[
-                        const Expanded(child: Divider()),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text(
-                            'or',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                    if (!widget.isOwner) ...<Widget>[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: <Widget>[
+                          const Expanded(child: Divider()),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              'or',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
-                        ),
-                        const Expanded(child: Divider()),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    OutlinedButton.icon(
-                      onPressed: busy ? null : _google,
-                      icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
-                      label: const Text('Continue with Google'),
-                    ),
+                          const Expanded(child: Divider()),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : _google,
+                        icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                        label: const Text('Continue with Google'),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     Text(
                       'A verification link will be sent to your email. You '

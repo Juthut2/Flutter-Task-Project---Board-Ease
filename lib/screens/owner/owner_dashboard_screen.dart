@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/helpers.dart';
 import '../../core/owner_stats.dart';
+import '../../models/boarding_house.dart';
 import '../../models/room.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/boarding_house_provider.dart';
 import '../../providers/maintenance_provider.dart';
 import '../../providers/payments_provider.dart';
 import '../../providers/reservations_provider.dart';
@@ -19,7 +22,8 @@ import '../../widgets/owner_quick_actions.dart';
 import '../../widgets/room_card.dart';
 import '../../widgets/section_header.dart';
 import '../shared/profile_screen.dart';
-import 'overdue_tenants_screen.dart';
+import 'owner_finance_screen.dart';
+import 'owner_houses_screen.dart';
 import 'room_detail_screen.dart';
 import 'room_form_screen.dart';
 
@@ -27,11 +31,23 @@ class OwnerDashboardScreen extends StatelessWidget {
   const OwnerDashboardScreen({
     super.key,
     required this.onOpenRooms,
-    required this.onOpenReservations,
+    required this.onOpenAvailableRooms,
+    required this.onOpenTenants,
+    required this.onOpenOverdue,
+    required this.onOpenPendingRequests,
+    required this.onOpenAccount,
+    required this.onVerifyPayments,
+    required this.onMaintenance,
   });
 
   final VoidCallback onOpenRooms;
-  final VoidCallback onOpenReservations;
+  final VoidCallback onOpenAvailableRooms;
+  final VoidCallback onOpenTenants;
+  final VoidCallback onOpenOverdue;
+  final VoidCallback onOpenPendingRequests;
+  final VoidCallback onOpenAccount;
+  final VoidCallback onVerifyPayments;
+  final VoidCallback onMaintenance;
 
   void _refresh(BuildContext context) {
     context.read<RoomsProvider>().retry();
@@ -53,15 +69,22 @@ class OwnerDashboardScreen extends StatelessWidget {
     final roomsProvider = context.watch<RoomsProvider>();
     final reservationsProvider = context.watch<ReservationsProvider>();
     final paymentsProvider = context.watch<PaymentsProvider>();
+    final maintenanceProvider = context.watch<MaintenanceProvider>();
+    final housesProvider = context.watch<BoardingHouseProvider>();
+    final selectedHouseId = housesProvider.selectedHouseId;
+    final rules = housesProvider.house?.rules ?? const HouseRules();
+    final roomIds = roomsProvider.rooms.map((room) => room.id).toSet();
     final stats = OwnerStats.compute(
       rooms: roomsProvider.rooms,
       reservations: reservationsProvider.reservations,
       payments: paymentsProvider.payments,
+      rules: rules,
     );
     final error =
         roomsProvider.errorMessage ??
         reservationsProvider.errorMessage ??
-        paymentsProvider.errorMessage;
+        paymentsProvider.errorMessage ??
+        maintenanceProvider.errorMessage;
     final isLoading = roomsProvider.isLoading && roomsProvider.rooms.isEmpty;
 
     return RefreshIndicator(
@@ -80,7 +103,20 @@ class OwnerDashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
           ],
-          DashboardGreetingCard(name: user.name, roomCount: stats.totalRooms),
+          DashboardGreetingCard(
+            name: user.name,
+            roomCount: stats.totalRooms,
+            onTap: onOpenAccount,
+          ),
+          const SizedBox(height: 14),
+          _HouseSelector(
+            housesProvider: housesProvider,
+            onManageHouses: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const OwnerHousesScreen(),
+              ),
+            ),
+          ),
           if (error != null) ...[
             const SizedBox(height: 16),
             ErrorView(message: error, onRetry: () => _refresh(context)),
@@ -88,7 +124,7 @@ class OwnerDashboardScreen extends StatelessWidget {
           const SizedBox(height: 20),
           SectionHeader(
             title: 'Overview',
-            subtitle: 'Live totals from your rooms and requests',
+            subtitle: 'Live totals for the selected boarding house',
             action: TextButton.icon(
               onPressed: () => _refresh(context),
               icon: const Icon(Icons.refresh_rounded, size: 18),
@@ -101,27 +137,31 @@ class OwnerDashboardScreen extends StatelessWidget {
           else
             DashboardStatsGrid(
               stats: stats,
-              onOpenReservations: onOpenReservations,
-              onOpenOverdue: () => _openOverdue(context),
+              onOpenRooms: onOpenRooms,
+              onOpenAvailable: onOpenAvailableRooms,
+              onOpenOccupied: onOpenTenants,
+              onOpenPending: onOpenPendingRequests,
+              onOpenFinance: () => _openFinance(context),
+              onOpenOverdue: onOpenOverdue,
             ),
           const SizedBox(height: 22),
           SectionHeader(title: 'Quick actions'),
           const SizedBox(height: 10),
           OwnerQuickActions(
-            pendingRequests: stats.pendingReservations,
-            onAddRoom: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => RoomFormScreen(ownerId: user.uid),
-              ),
-            ),
-            onOpenRequests: onOpenReservations,
+            pendingReservations: stats.pendingReservations,
+            pendingPayments: paymentsProvider.pendingCountFor(roomIds),
+            pendingMaintenance: maintenanceProvider.pendingCountFor(roomIds),
+            onAddRoom: () => _addRoom(context, user.uid, selectedHouseId),
+            onReviewReservations: onOpenPendingRequests,
+            onVerifyPayments: onVerifyPayments,
+            onMaintenance: onMaintenance,
           ),
           const SizedBox(height: 22),
           DashboardAttentionCard(
             pending: stats.pendingReservations,
             overdue: stats.overdueTenants,
-            onOpenReservations: onOpenReservations,
-            onOpenOverdue: () => _openOverdue(context),
+            onOpenReservations: onOpenPendingRequests,
+            onOpenOverdue: onOpenOverdue,
           ),
           const SizedBox(height: 22),
           SectionHeader(
@@ -143,11 +183,7 @@ class OwnerDashboardScreen extends StatelessWidget {
                   'Create a room with photos, rent, and a full PSGC address '
                   'so tenants can find it.',
               action: FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => RoomFormScreen(ownerId: user.uid),
-                  ),
-                ),
+                onPressed: () => _addRoom(context, user.uid, selectedHouseId),
                 icon: const Icon(Icons.add_rounded),
                 label: const Text('Add your first room'),
               ),
@@ -162,6 +198,22 @@ class OwnerDashboardScreen extends StatelessWidget {
     );
   }
 
+  void _addRoom(BuildContext context, String ownerId, String? houseId) {
+    if (houseId == null) {
+      AppHelpers.showSnackBar(
+        context,
+        'Add or select a boarding house before creating rooms.',
+        isError: true,
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoomFormScreen(ownerId: ownerId, houseId: houseId),
+      ),
+    );
+  }
+
   void _openRoom(BuildContext context, Room room) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -170,9 +222,82 @@ class OwnerDashboardScreen extends StatelessWidget {
     );
   }
 
-  void _openOverdue(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const OverdueTenantsScreen()),
+  void _openFinance(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const OwnerFinanceScreen()));
+  }
+}
+
+/// Dropdown that re-scopes every dashboard total to one of the owner's houses.
+class _HouseSelector extends StatelessWidget {
+  const _HouseSelector({
+    required this.housesProvider,
+    required this.onManageHouses,
+  });
+
+  final BoardingHouseProvider housesProvider;
+  final VoidCallback onManageHouses;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final houses = housesProvider.houses;
+    final selected = housesProvider.house;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.apartment_rounded, color: scheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: houses.isEmpty
+                  ? Text(
+                      'No boarding house selected',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    )
+                  : DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        key: ValueKey<String>(
+                          housesProvider.selectedHouseId ?? 'none',
+                        ),
+                        value: selected?.id,
+                        isExpanded: true,
+                        isDense: true,
+                        hint: const Text('Select a boarding house'),
+                        items: houses
+                            .map(
+                              (house) => DropdownMenuItem<String>(
+                                value: house.id,
+                                child: Text(
+                                  house.name.isEmpty
+                                      ? 'Unnamed house'
+                                      : house.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            housesProvider.selectHouse(value);
+                          }
+                        },
+                      ),
+                    ),
+            ),
+            IconButton(
+              tooltip: 'Manage boarding houses',
+              onPressed: onManageHouses,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

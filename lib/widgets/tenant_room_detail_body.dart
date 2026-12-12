@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/helpers.dart';
+import '../models/boarding_house.dart';
 import '../models/reservation.dart';
 import '../models/room.dart';
+import 'house_policy_card.dart';
 import 'room_info_card.dart';
 import 'room_photo_gallery.dart';
 import 'section_header.dart';
@@ -13,6 +15,7 @@ class TenantRoomDetailBody extends StatelessWidget {
   const TenantRoomDetailBody({
     super.key,
     required this.room,
+    this.house,
     required this.blocking,
     required this.hasActiveRental,
     required this.canReserve,
@@ -20,6 +23,7 @@ class TenantRoomDetailBody extends StatelessWidget {
   });
 
   final Room room;
+  final BoardingHouse? house;
   final Reservation? blocking;
   final bool hasActiveRental;
   final bool canReserve;
@@ -34,6 +38,10 @@ class TenantRoomDetailBody extends StatelessWidget {
       children: <Widget>[
         RoomPhotoGallery(photos: room.photos),
         const SizedBox(height: 16),
+        if (house != null && house!.name.trim().isNotEmpty) ...[
+          _HouseCard(house: house!),
+          const SizedBox(height: 14),
+        ],
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 8,
@@ -101,6 +109,17 @@ class TenantRoomDetailBody extends StatelessWidget {
           icon: Icons.people_outline_rounded,
           horizontal: true,
         ),
+        if (house != null) ...[
+          const SizedBox(height: 10),
+          RoomInfoCard(
+            label: 'Move-in cost',
+            value: AppHelpers.formatCurrency(
+              house!.moveInCost(room.monthlyRate),
+            ),
+            icon: Icons.savings_outlined,
+            horizontal: true,
+          ),
+        ],
         if (blocking != null) ...[
           const SizedBox(height: 18),
           _ReservationNotice(reservation: blocking!),
@@ -144,9 +163,15 @@ class TenantRoomDetailBody extends StatelessWidget {
                 .toList(),
           ),
         ],
+        if (house != null) ...[
+          const SizedBox(height: 22),
+          const SectionHeader(title: 'House policies'),
+          const SizedBox(height: 8),
+          HousePolicyCard(rules: house!.rules),
+        ],
         if (room.rules.isNotEmpty) ...[
           const SizedBox(height: 22),
-          const SectionHeader(title: 'House rules'),
+          const SectionHeader(title: 'Room rules'),
           const SizedBox(height: 8),
           Card(
             child: Padding(
@@ -182,6 +207,64 @@ class TenantRoomDetailBody extends StatelessWidget {
     }
     if (hasActiveRental) return 'Active rental exists';
     return 'Reserve this room';
+  }
+}
+
+class _HouseCard extends StatelessWidget {
+  const _HouseCard({required this.house});
+
+  final BoardingHouse house;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.apartment_rounded, color: scheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    house.name,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (house.description.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(house.description, style: textTheme.bodySmall),
+            ],
+            if (house.fullAddress.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                house.fullAddress,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (house.contactPhone.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Contact ${house.contactPhone}',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 

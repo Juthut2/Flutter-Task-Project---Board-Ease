@@ -19,19 +19,31 @@ class ReservationsScreen extends StatefulWidget {
   const ReservationsScreen({super.key});
 
   @override
-  State<ReservationsScreen> createState() => _ReservationsScreenState();
+  State<ReservationsScreen> createState() => ReservationsScreenState();
 }
 
-class _ReservationsScreenState extends State<ReservationsScreen> {
+class ReservationsScreenState extends State<ReservationsScreen> {
   bool _pendingOnly = true;
   String? _busyId;
   int _visibleCount = AppConstants.pageSize;
+
+  /// Requests opened from the dashboard always start in the pending queue.
+  void showPending() {
+    if (!mounted) return;
+    setState(() {
+      _pendingOnly = true;
+      _visibleCount = AppConstants.pageSize;
+    });
+  }
 
   Future<void> _decide(Reservation reservation, {required bool approve}) async {
     final roomsProvider = context.read<RoomsProvider>();
     final tenantsProvider = context.read<TenantsProvider>();
     final room = roomsProvider.roomById(reservation.roomId);
-    final tenant = tenantsProvider.tenantById(reservation.tenantId);
+    final tenant = tenantsProvider.tenantFor(
+      reservation.tenantId,
+      reservation.tenantSnapshot,
+    );
     final who = tenant?.name ?? 'this tenant';
     final what = room?.name ?? 'this room';
 
@@ -128,9 +140,8 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     ? 'No pending requests'
                     : '${pending.length} pending '
                           '${pending.length == 1 ? 'request' : 'requests'}',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               FilterChip(
                 label: const Text('Pending only'),
@@ -188,7 +199,10 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     ReservationCard(
                       reservation: reservation,
                       room: roomsProvider.roomById(reservation.roomId),
-                      tenant: tenantsProvider.tenantById(reservation.tenantId),
+                      tenant: tenantsProvider.tenantFor(
+                        reservation.tenantId,
+                        reservation.tenantSnapshot,
+                      ),
                       busy: _busyId == reservation.id,
                       onApprove: () => _decide(reservation, approve: true),
                       onDecline: () => _decide(reservation, approve: false),

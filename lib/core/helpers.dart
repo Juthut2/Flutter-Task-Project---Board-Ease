@@ -51,6 +51,23 @@ class AppHelpers {
 
   static String currentMonth() => monthKey(DateTime.now());
 
+  /// Shifts a `yyyy-MM` month string by [delta] months.
+  ///
+  /// Invalid input falls back to the current month so a corrupted value can
+  /// never crash the finance screen.
+  static String shiftMonth(String month, int delta) {
+    final parsed = DateTime.tryParse('$month-01');
+    if (parsed == null) return currentMonth();
+    return monthKey(DateTime(parsed.year, parsed.month + delta, 1));
+  }
+
+  /// Short month label used by the chart axis, e.g. `Dec`.
+  static String formatShortMonth(String month) {
+    final parsed = DateTime.tryParse('$month-01');
+    if (parsed == null) return month;
+    return DateFormat('MMM').format(parsed);
+  }
+
   static String initials(String name) {
     final parts = name
         .trim()

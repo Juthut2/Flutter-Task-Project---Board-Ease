@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------------------------------------------------------------------
-    // Helpers
+    // Shared helpers
     // ---------------------------------------------------------------------
 
     function signedIn() {
@@ -39,6 +39,25 @@ service cloud.firestore {
       return value is string && value.size() > 0;
     }
 
+    function houseExists(houseId) {
+      return exists(/databases/$(database)/documents/boardingHouses/$(houseId));
+    }
+
+    function houseData(houseId) {
+      return get(/databases/$(database)/documents/boardingHouses/$(houseId)).data;
+    }
+
+    // New houses have an auto-generated document ID, so houseId and ownerId are
+    // different values. The legacy fallback keeps pre-migration houses readable
+    // until the Phase F.5 data migration has run.
+    function isOwnedHouse(houseId) {
+      return houseExists(houseId)
+        && (
+          houseData(houseId).get('ownerId', '') == currentUid()
+          || houseId == currentUid()
+        );
+    }
+
     function roomExists(roomId) {
       return exists(/databases/$(database)/documents/rooms/$(roomId));
     }
@@ -47,8 +66,113 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/rooms/$(roomId)).data;
     }
 
-    function isValidRoom(data) {
-      return isNonEmptyString(data.name)
+    function isPolicyMonthRange(value) {
+      return value is int && value >= 0 && value <= 3;
+    }
+
+    function isValidHouseRules(rules) {
+      return rules is map
+        && rules.keys().hasAll([
+             'advanceMonths', 'depositMonths', 'dueDay', 'graceDays',
+             'lateFee', 'policyNote'
+           ])
+        && rules.keys().hasOnly([
+             'advanceMonths', 'depositMonths', 'dueDay', 'graceDays',
+             'lateFee', 'policyNote'
+           ])
+        && isPolicyMonthRange(rules.advanceMonths)
+        && isPolicyMonthRange(rules.depositMonths)
+        && rules.dueDay is int
+        && rules.dueDay >= 1
+        && rules.dueDay <= 28
+        && rules.graceDays is int
+        && rules.graceDays >= 0
+        && rules.graceDays <= 15
+        && rules.lateFee is number
+        && rules.lateFee >= 0
+        && rules.policyNote is string
+        && rules.policyNote.size() <= 500;
+    }
+
+    function isValidHouse(data) {
+      return data.keys().hasAll([
+          'houseId', 'ownerId', 'name', 'description', 'contactPhone',
+          'province', 'city', 'barangay', 'street', 'houseRules',
+          'createdAt', 'updatedAt', 'setupComplete', 'isActive'
+        ])
+        && data.keys().hasOnly([
+          'houseId', 'ownerId', 'name', 'description', 'contactPhone',
+          'province', 'city', 'barangay', 'street', 'photoUrl',
+          'houseRules', 'rules', 'createdAt', 'updatedAt', 'setupComplete',
+          'isActive', 'archived', 'migratedToHouseId', 'migration',
+          'migrationVersion', 'needsReview', 'reviewReasons'
+        ])
+        && isNonEmptyString(data.houseId)
+        && isNonEmptyString(data.ownerId)
+        && isNonEmptyString(data.name)
+        && data.name.size() <= 80
+        && data.description is string
+        && data.description.size() <= 1000
+        && isNonEmptyString(data.contactPhone)
+        && data.contactPhone.size() <= 30
+        && isNonEmptyString(data.province)
+        && isNonEmptyString(data.city)
+        && isNonEmptyString(data.barangay)
+        && isNonEmptyString(data.street)
+        && data.street.size() <= 160
+        && (
+          !data.keys().hasAny(['photoUrl'])
+          || data.photoUrl == null
+          || (data.photoUrl is string && data.photoUrl.size() <= 500)
+        )
+        && isValidHouseRules(data.houseRules)
+        && (
+          !data.keys().hasAny(['rules'])
+          || isValidHouseRules(data.rules)
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.setupComplete == true
+        && data.isActive is bool
+        && (
+          !data.keys().hasAny(['migration'])
+          || data.migration is map
+        )
+        && (
+          !data.keys().hasAny(['migrationVersion'])
+          || data.migrationVersion is int
+        )
+        && (
+          !data.keys().hasAny(['needsReview'])
+          || data.needsReview is bool
+        )
+        && (
+          !data.keys().hasAny(['reviewReasons'])
+          || data.reviewReasons is list
+        )
+        && data.get('archived', false) == false;
+    }
+
+    function hasValidTenantSnapshot(data) {
+      return (
+          !data.keys().hasAny(['tenantName'])
+          || data.tenantName is string
+        )
+        && (
+          !data.keys().hasAny(['tenantPhone'])
+          || data.tenantPhone is string
+        )
+        && (
+          !data.keys().hasAny(['tenantPhotoUrl'])
+          || data.tenantPhotoUrl == null
+          || data.tenantPhotoUrl is string
+        );
+    }
+
+    function roomFieldsValid(data) {
+      return isNonEmptyString(data.ownerId)
+        && isNonEmptyString(data.houseId)
+        && isNonEmptyString(data.name)
         && isNonEmptyString(data.description)
         && data.monthlyRate is number
         && data.monthlyRate > 0
@@ -64,23 +188,51 @@ service cloud.firestore {
         && isNonEmptyString(data.barangay)
         && isNonEmptyString(data.street)
         && data.createdAt is timestamp
-        && (data.tenantId == null || data.tenantId is string)
-        && (data.status == 'available' || data.tenantId is string)
-        && (data.status != 'available' || data.tenantId == null);
+        && (
+          !data.keys().hasAny(['tenantId'])
+          || data.tenantId == null
+          || data.tenantId is string
+        )
+        && (
+          data.status == 'available'
+          || isNonEmptyString(data.tenantId)
+        )
+        && (
+          data.status != 'available'
+          || data.get('tenantId', null) == null
+        )
+        && hasValidTenantSnapshot(data);
+    }
+
+    function isValidRoom(data) {
+      return roomFieldsValid(data) && data.houseId != data.ownerId;
+    }
+
+    // Transitional support for rooms created before Phase F.5, whose houseId
+    // was the owner UID. No new room may use this shape (see the create rule),
+    // and the migration re-points these rooms to the auto-generated house ID.
+    function isValidLegacyRoom(data) {
+      return roomFieldsValid(data) && data.houseId == data.ownerId;
+    }
+
+    function ownerOwnsReservation(data) {
+      return data.get('ownerId', '') == currentUid()
+        || (
+          !data.keys().hasAny(['ownerId'])
+          && data.get('houseId', '') == currentUid()
+        );
     }
 
     // ---------------------------------------------------------------------
-    // Users: owners are provisioned manually in the Firebase console.
+    // Users: self-only, role immutable after creation. Owners and tenants may
+    // self-register; an admin role is never accepted here.
     // ---------------------------------------------------------------------
 
     match /users/{userId} {
-      // Owners can read tenant profiles for the tenant directory, but no
-      // one can read another account outside that admin use case.
-      allow read: if isSelf(userId)
-        || (isOwner() && resource.data.role == 'tenant');
+      allow read: if isSelf(userId);
 
       allow create: if isSelf(userId)
-        && request.resource.data.role == 'tenant'
+        && request.resource.data.role in ['tenant', 'owner']
         && isNonEmptyString(request.resource.data.name)
         && isNonEmptyString(request.resource.data.email)
         && request.resource.data.createdAt is timestamp
@@ -140,53 +292,114 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------
-    // Rooms: every signed-in user can browse; only the owning owner can write.
+    // Boarding houses: one owner, many houses. The document ID is generated by
+    // Firestore and never equals the owner UID. Tenants can read the directory.
     // ---------------------------------------------------------------------
 
-    match /rooms/{roomId} {
-      // Signed-in users need to browse the room directory. Payment details are
-      // embedded in the room document, so Firestore cannot hide only the
-      // paymentMethods map: a separate document would be required for a hard
-      // field-level guarantee. The app only shows those instructions for the
-      // tenant currently assigned to the room, and only the owner can write
-      // room data (including payment details).
+    match /boardingHouses/{houseId} {
       allow read: if signedIn();
 
       allow create: if isOwner()
         && request.resource.data.ownerId == currentUid()
-        && request.resource.data.status == 'available'
-        && request.resource.data.tenantId == null
-        && isValidRoom(request.resource.data);
+        && request.resource.data.houseId == houseId
+        && houseId != currentUid()
+        && isValidHouse(request.resource.data);
 
       allow update: if isOwner()
-        && resource.data.ownerId == currentUid()
+        && resource.data.get('ownerId', '') == currentUid()
         && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.houseId == houseId
         && request.resource.data.createdAt == resource.data.createdAt
-        && isValidRoom(request.resource.data);
+        && request.resource.data.get('migratedToHouseId', null)
+             == resource.data.get('migratedToHouseId', null)
+        && request.resource.data.get('archived', false)
+             == resource.data.get('archived', false)
+        && request.resource.data.get('migration', null)
+             == resource.data.get('migration', null)
+        && request.resource.data.get('migrationVersion', null)
+             == resource.data.get('migrationVersion', null)
+        && request.resource.data.get('needsReview', null)
+             == resource.data.get('needsReview', null)
+        && request.resource.data.get('reviewReasons', null)
+             == resource.data.get('reviewReasons', null)
+        && isValidHouse(request.resource.data);
 
-      allow delete: if isOwner() && resource.data.ownerId == currentUid();
+      allow delete: if false;
     }
 
     // ---------------------------------------------------------------------
-    // Reservations
+    // Rooms: signed-in users can browse; only the owning owner can write, and a
+    // room must reference a house that the same owner owns.
+    // ---------------------------------------------------------------------
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+
+      allow create: if isOwner()
+        && request.resource.data.ownerId == currentUid()
+        && isNonEmptyString(request.resource.data.houseId)
+        && request.resource.data.houseId != request.resource.data.ownerId
+        && isOwnedHouse(request.resource.data.houseId)
+        && request.resource.data.status == 'available'
+        && request.resource.data.get('tenantId', null) == null
+        && isValidRoom(request.resource.data);
+
+      allow update: if isOwner()
+        && resource.data.get('ownerId', '') == currentUid()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.houseId == resource.data.houseId
+        && isOwnedHouse(request.resource.data.houseId)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          isValidRoom(request.resource.data)
+          || (
+            resource.data.get('houseId', '') == currentUid()
+            && isValidLegacyRoom(request.resource.data)
+          )
+        );
+
+      allow delete: if isOwner()
+        && resource.data.get('ownerId', '') == currentUid()
+        && isOwnedHouse(resource.data.get('houseId', ''));
+    }
+
+    // ---------------------------------------------------------------------
+    // Reservations: tenants create and cancel their own pending requests; the
+    // owning owner approves or declines them.
     // ---------------------------------------------------------------------
 
     match /reservations/{reservationId} {
-      allow read: if isOwner()
-        || (signedIn() && resource.data.tenantId == currentUid());
+      allow read: if (isOwner() && ownerOwnsReservation(resource.data))
+        || (signedIn() && resource.data.get('tenantId', '') == currentUid());
 
       allow create: if isTenant()
+        && request.resource.data.keys().hasAll([
+             'roomId', 'houseId', 'ownerId', 'tenantId', 'status',
+             'moveInDate', 'createdAt'
+           ])
+        && request.resource.data.keys().hasOnly([
+             'roomId', 'houseId', 'ownerId', 'tenantId', 'tenantName',
+             'tenantPhone', 'tenantPhotoUrl', 'status', 'moveInDate',
+             'createdAt'
+           ])
         && request.resource.data.tenantId == currentUid()
         && request.resource.data.status == 'pending'
         && isNonEmptyString(request.resource.data.roomId)
         && roomExists(request.resource.data.roomId)
         && roomData(request.resource.data.roomId).status == 'available'
+        && roomData(request.resource.data.roomId).get('tenantId', null) == null
+        && request.resource.data.houseId ==
+             roomData(request.resource.data.roomId).houseId
+        && request.resource.data.ownerId ==
+             roomData(request.resource.data.roomId).ownerId
         && request.resource.data.moveInDate is timestamp
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && hasValidTenantSnapshot(request.resource.data);
 
       allow update: if (
           isOwner()
-          && roomData(resource.data.roomId).ownerId == currentUid()
+          && ownerOwnsReservation(resource.data)
+          && isOwnedHouse(roomData(resource.data.roomId).get('houseId', ''))
           && resource.data.status == 'pending'
           && request.resource.data.status in ['approved', 'declined']
           && request.resource.data.diff(resource.data)
@@ -194,7 +407,7 @@ service cloud.firestore {
                .hasOnly(['status'])
         ) || (
           isTenant()
-          && resource.data.tenantId == currentUid()
+          && resource.data.get('tenantId', '') == currentUid()
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
           && request.resource.data.diff(resource.data)
@@ -206,33 +419,40 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------
-    // Payments
+    // Payments: tenants submit pending payments for their own room; only the
+    // owning owner can verify or reject them.
     // ---------------------------------------------------------------------
 
     match /payments/{paymentId} {
-      // Owners can review payments; tenants can only read their own history.
-      allow read: if isOwner()
-        || (signedIn() && resource.data.tenantId == currentUid());
+      allow read: if (isOwner() && ownerOwnsReservation(resource.data))
+        || (signedIn() && resource.data.get('tenantId', '') == currentUid());
 
-      // A tenant may only submit a pending payment for the room they are
-      // currently assigned to. Cash needs no proof; every online method needs
-      // a Cloudinary proof. Verification fields must never be present on
-      // create, so a tenant can never self-verify.
       allow create: if isTenant()
+        && request.resource.data.keys().hasAll([
+             'roomId', 'houseId', 'ownerId', 'tenantId', 'amount', 'month',
+             'paymentType', 'method', 'status', 'createdAt'
+           ])
         && request.resource.data.keys().hasOnly([
-             'roomId', 'tenantId', 'amount', 'month', 'method', 'proofUrl',
-             'status', 'createdAt'
+             'roomId', 'houseId', 'ownerId', 'tenantId', 'tenantName',
+             'tenantPhone', 'tenantPhotoUrl', 'amount', 'month', 'paymentType',
+             'method', 'proofUrl', 'status', 'createdAt'
            ])
         && request.resource.data.tenantId == currentUid()
         && request.resource.data.status == 'pending'
         && !request.resource.data.keys().hasAny(['verifiedAt', 'verifiedBy'])
         && isNonEmptyString(request.resource.data.roomId)
         && roomExists(request.resource.data.roomId)
-        && roomData(request.resource.data.roomId).tenantId == currentUid()
+        && roomData(request.resource.data.roomId).get('tenantId', '')
+             == currentUid()
+        && request.resource.data.houseId ==
+             roomData(request.resource.data.roomId).houseId
+        && request.resource.data.ownerId ==
+             roomData(request.resource.data.roomId).ownerId
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && isNonEmptyString(request.resource.data.month)
         && request.resource.data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.paymentType in ['monthly', 'move_in']
         && request.resource.data.method in [
              'gcash', 'bank', 'cash', 'online'
            ]
@@ -251,16 +471,13 @@ service cloud.firestore {
                    '^https://res\\.cloudinary\\.com/.+')
              )
            )
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && hasValidTenantSnapshot(request.resource.data);
 
-      // Only the owner of the payment's room may verify or reject it, and only
-      // while it is still pending. The diff guard makes amount, roomId,
-      // tenantId, month, method, proofUrl, and createdAt immutable. A
-      // verification must record the reviewer and a server timestamp; a
-      // rejection must not write any verification field.
       allow update: if isOwner()
+        && ownerOwnsReservation(resource.data)
         && isNonEmptyString(resource.data.roomId)
-        && roomData(resource.data.roomId).ownerId == currentUid()
+        && isOwnedHouse(roomData(resource.data.roomId).get('houseId', ''))
         && resource.data.status == 'pending'
         && request.resource.data.status in ['verified', 'rejected']
         && request.resource.data.diff(resource.data)
@@ -288,27 +505,44 @@ service cloud.firestore {
     // ---------------------------------------------------------------------
 
     match /maintenance/{requestId} {
-      allow read: if isOwner()
-        || (signedIn() && resource.data.tenantId == currentUid());
+      allow read: if (isOwner() && ownerOwnsReservation(resource.data))
+        || (signedIn() && resource.data.get('tenantId', '') == currentUid());
 
       allow create: if isTenant()
+        && request.resource.data.keys().hasAll([
+             'roomId', 'houseId', 'ownerId', 'tenantId', 'title',
+             'description', 'status', 'createdAt'
+           ])
+        && request.resource.data.keys().hasOnly([
+             'roomId', 'houseId', 'ownerId', 'tenantId', 'tenantName',
+             'tenantPhone', 'tenantPhotoUrl', 'title', 'description',
+             'photoUrl', 'status', 'createdAt'
+           ])
         && request.resource.data.tenantId == currentUid()
         && request.resource.data.status == 'pending'
         && isNonEmptyString(request.resource.data.roomId)
         && roomExists(request.resource.data.roomId)
-        && roomData(request.resource.data.roomId).tenantId == currentUid()
+        && roomData(request.resource.data.roomId).get('tenantId', '')
+             == currentUid()
+        && request.resource.data.houseId ==
+             roomData(request.resource.data.roomId).houseId
+        && request.resource.data.ownerId ==
+             roomData(request.resource.data.roomId).ownerId
         && isNonEmptyString(request.resource.data.title)
         && isNonEmptyString(request.resource.data.description)
         && (
-          request.resource.data.photoUrl == null
+          !request.resource.data.keys().hasAny(['photoUrl'])
+          || request.resource.data.photoUrl == null
           || (request.resource.data.photoUrl is string
               && request.resource.data.photoUrl.matches(
                   '^https://res\\.cloudinary\\.com/.+'))
         )
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && hasValidTenantSnapshot(request.resource.data);
 
       allow update: if isOwner()
-        && roomData(resource.data.roomId).ownerId == currentUid()
+        && ownerOwnsReservation(resource.data)
+        && isOwnedHouse(roomData(resource.data.roomId).get('houseId', ''))
         && request.resource.data.status in ['pending', 'in_progress', 'resolved']
         && request.resource.data.diff(resource.data)
              .affectedKeys()

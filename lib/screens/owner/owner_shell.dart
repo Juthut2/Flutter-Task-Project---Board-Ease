@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/room.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/boarding_house_provider.dart';
 import '../../providers/maintenance_provider.dart';
 import '../../providers/payments_provider.dart';
 import '../../providers/reservations_provider.dart';
@@ -10,10 +12,11 @@ import '../../providers/tenants_provider.dart';
 import '../../widgets/app_navigation_bar.dart';
 import '../../widgets/user_avatar.dart';
 import '../shared/account_screen.dart';
+import 'overdue_tenants_screen.dart';
 import 'owner_dashboard_screen.dart';
-import 'requests_hub_screen.dart';
+import 'owner_finance_screen.dart';
+import 'owner_manage_screen.dart';
 import 'rooms_screen.dart';
-import 'tenants_screen.dart';
 
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
@@ -27,15 +30,20 @@ class _OwnerShellState extends State<OwnerShell> {
   late final RoomsProvider _rooms;
   late final ReservationsProvider _reservations;
   late final PaymentsProvider _payments;
-  late final TenantsProvider _tenants;
   late final MaintenanceProvider _maintenance;
+  late final BoardingHouseProvider _houses;
   late final List<Widget> _tabs;
+  final GlobalKey<RoomsScreenState> _roomsKey = GlobalKey<RoomsScreenState>();
+  final GlobalKey<OwnerManageScreenState> _manageKey =
+      GlobalKey<OwnerManageScreenState>();
+  String? _boundHouseId;
+  String? _boundOwnerId;
 
   static const List<String> _titles = <String>[
     'Dashboard',
     'Rooms',
-    'Requests',
-    'Tenants',
+    'Finance',
+    'Manage',
     'Account',
   ];
 
@@ -45,42 +53,105 @@ class _OwnerShellState extends State<OwnerShell> {
     _rooms = context.read<RoomsProvider>();
     _reservations = context.read<ReservationsProvider>();
     _payments = context.read<PaymentsProvider>();
-    _tenants = context.read<TenantsProvider>();
     _maintenance = context.read<MaintenanceProvider>();
+    _houses = context.read<BoardingHouseProvider>();
+    _houses.addListener(_onHousesChanged);
+    // Never show a previous owner's directory while the new room stream loads.
+    context.read<TenantsProvider>().reset();
     _tabs = <Widget>[
       OwnerDashboardScreen(
-        onOpenRooms: () => _select(1),
-        onOpenReservations: () => _select(2),
+        onOpenRooms: () => _showRooms(),
+        onOpenAvailableRooms: () => _showRooms(status: RoomStatus.available),
+        onOpenTenants: () => _showTenants(),
+        onOpenOverdue: _showOverdue,
+        onOpenPendingRequests: _showPendingRequests,
+        onOpenAccount: () => _select(4),
+        onVerifyPayments: _showPayments,
+        onMaintenance: _showMaintenance,
       ),
-      const RoomsScreen(),
-      const RequestsHubScreen(),
-      const TenantsScreen(),
+      RoomsScreen(key: _roomsKey),
+      const OwnerFinanceScreen(embedded: true),
+      OwnerManageScreen(key: _manageKey),
       const AccountScreen(),
     ];
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final user = context.read<AuthProvider>().user;
-      if (user == null) return;
-      _rooms.watchOwnerRooms(user.uid);
-      _reservations.watchAll();
-      _payments.watchAll();
-      _tenants.watchTenants();
-      _maintenance.watchAll();
+      if (mounted) _bindSelectedHouse();
     });
   }
 
   @override
   void dispose() {
+    _houses.removeListener(_onHousesChanged);
     _rooms.stop();
     _reservations.stop();
     _payments.stop();
-    _tenants.stop();
     _maintenance.stop();
     super.dispose();
+  }
+
+  void _onHousesChanged() {
+    if (mounted) _bindSelectedHouse();
+  }
+
+  /// Re-subscribes every owner stream to the selected house.
+  void _bindSelectedHouse() {
+    final houseId = _houses.selectedHouseId;
+    if (houseId == null) {
+      if (_boundHouseId != null) {
+        _boundHouseId = null;
+        _boundOwnerId = null;
+        _rooms.stop();
+        _reservations.stop();
+        _payments.stop();
+        _maintenance.stop();
+      }
+      return;
+    }
+    final ownerId = context.read<AuthProvider>().user?.uid ?? '';
+    if (ownerId.isEmpty) return;
+    if (houseId == _boundHouseId && ownerId == _boundOwnerId) return;
+    _boundHouseId = houseId;
+    _boundOwnerId = ownerId;
+    _rooms.watchHouse(houseId);
+    _reservations.watchHouse(houseId, ownerId: ownerId);
+    _payments.watchHouse(houseId, ownerId: ownerId);
+    _maintenance.watchHouse(houseId, ownerId: ownerId);
   }
 
   void _select(int index) {
     if (_index == index) return;
     setState(() => _index = index);
+  }
+
+  void _showRooms({RoomStatus? status}) {
+    _roomsKey.currentState?.setStatusFilter(status);
+    _select(1);
+  }
+
+  void _showTenants({bool overdueOnly = false}) {
+    _manageKey.currentState?.showTenants(overdueOnly: overdueOnly);
+    _select(3);
+  }
+
+  void _showPendingRequests() {
+    _manageKey.currentState?.showReservations();
+    _select(3);
+  }
+
+  void _showPayments() {
+    _manageKey.currentState?.showPayments();
+    _select(3);
+  }
+
+  void _showMaintenance() {
+    _manageKey.currentState?.showMaintenance();
+    _select(3);
+  }
+
+  void _showOverdue() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const OverdueTenantsScreen()),
+    );
   }
 
   @override
@@ -135,23 +206,23 @@ class _OwnerShellState extends State<OwnerShell> {
             selectedIcon: Icon(Icons.home_work_rounded),
             label: 'Rooms',
           ),
+          const NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_outlined),
+            selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+            label: 'Finance',
+          ),
           NavigationDestination(
             icon: Badge.count(
               count: pending,
               isLabelVisible: pending > 0,
-              child: const Icon(Icons.event_available_outlined),
+              child: const Icon(Icons.inbox_outlined),
             ),
             selectedIcon: Badge.count(
               count: pending,
               isLabelVisible: pending > 0,
-              child: const Icon(Icons.event_available_rounded),
+              child: const Icon(Icons.inbox_rounded),
             ),
-            label: 'Requests',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.people_outline_rounded),
-            selectedIcon: Icon(Icons.people_rounded),
-            label: 'Tenants',
+            label: 'Manage',
           ),
           const NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),

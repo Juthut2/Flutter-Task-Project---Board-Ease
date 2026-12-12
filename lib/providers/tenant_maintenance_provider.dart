@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import '../models/maintenance_request.dart';
+import '../models/tenant_snapshot.dart';
 import '../services/data_errors.dart';
 import '../services/maintenance_service.dart';
 
@@ -24,6 +25,7 @@ class TenantMaintenanceProvider extends ChangeNotifier {
   bool _isLoading = true;
   String? _errorMessage;
   String? _tenantId;
+  AppUser? _user;
   int _generation = 0;
   bool _disposed = false;
 
@@ -40,9 +42,11 @@ class TenantMaintenanceProvider extends ChangeNotifier {
   /// cached request on sign-out or when an owner is signed in.
   void syncWithUser(AppUser? user) {
     if (user == null || !user.isTenant || user.uid.isEmpty) {
+      _user = null;
       _clear();
       return;
     }
+    _user = user;
     if (user.uid == _tenantId) return;
     _requests = const <MaintenanceRequest>[];
     _tenantId = user.uid;
@@ -105,6 +109,7 @@ class TenantMaintenanceProvider extends ChangeNotifier {
       return;
     }
     _tenantId = null;
+    _user = null;
     _subscription?.cancel();
     _subscription = null;
     _generation++;
@@ -116,19 +121,25 @@ class TenantMaintenanceProvider extends ChangeNotifier {
 
   Future<void> create({
     required String roomId,
+    required String houseId,
+    required String ownerId,
     required String title,
     required String description,
     String? photoUrl,
   }) {
     final tenantId = _tenantId;
-    if (tenantId == null) {
+    final user = _user;
+    if (tenantId == null || user == null) {
       throw const MaintenanceFailure(
         'Sign in again to submit a maintenance request.',
       );
     }
     return _client.createRequest(
       roomId: roomId,
+      houseId: houseId,
+      ownerId: ownerId,
       tenantId: tenantId,
+      tenantSnapshot: TenantSnapshot.fromUser(user),
       title: title,
       description: description,
       photoUrl: photoUrl,

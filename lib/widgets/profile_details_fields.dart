@@ -5,7 +5,10 @@ import '../core/helpers.dart';
 import '../core/validators.dart';
 
 /// Shared gender dropdown and birthday picker for registration and editing.
-class ProfileDetailsFields extends StatelessWidget {
+///
+/// The birthday is a read-only text field backed by the date picker, so the
+/// label, value, and calendar icon never overlap.
+class ProfileDetailsFields extends StatefulWidget {
   const ProfileDetailsFields({
     super.key,
     required this.gender,
@@ -21,14 +24,47 @@ class ProfileDetailsFields extends StatelessWidget {
   final ValueChanged<DateTime> onBirthdayChanged;
   final bool enabled;
 
-  Future<void> _pickBirthday(
-    BuildContext context,
-    FormFieldState<DateTime> field,
-  ) async {
+  @override
+  State<ProfileDetailsFields> createState() => _ProfileDetailsFieldsState();
+}
+
+class _ProfileDetailsFieldsState extends State<ProfileDetailsFields> {
+  late final TextEditingController _birthdayController;
+  final GlobalKey<FormFieldState<String>> _birthdayFieldKey =
+      GlobalKey<FormFieldState<String>>();
+
+  @override
+  void initState() {
+    super.initState();
+    _birthdayController = TextEditingController(
+      text: widget.birthday == null
+          ? ''
+          : AppHelpers.formatDate(widget.birthday),
+    );
+  }
+
+  @override
+  void didUpdateWidget(ProfileDetailsFields oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.birthday != widget.birthday) {
+      _birthdayController.text = widget.birthday == null
+          ? ''
+          : AppHelpers.formatDate(widget.birthday);
+    }
+  }
+
+  @override
+  void dispose() {
+    _birthdayController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickBirthday() async {
     final now = DateTime.now();
     final latest = DateTime(now.year, now.month, now.day);
     final earliest = DateTime(1900);
-    var initial = birthday ?? DateTime(now.year - AppConstants.minimumAge);
+    var initial =
+        widget.birthday ?? DateTime(now.year - AppConstants.minimumAge);
     if (initial.isBefore(earliest)) initial = earliest;
     if (initial.isAfter(latest)) initial = latest;
 
@@ -40,8 +76,9 @@ class ProfileDetailsFields extends StatelessWidget {
       helpText: 'Select your birthday',
     );
     if (picked == null) return;
-    field.didChange(picked);
-    onBirthdayChanged(picked);
+    _birthdayController.text = AppHelpers.formatDate(picked);
+    widget.onBirthdayChanged(picked);
+    _birthdayFieldKey.currentState?.didChange(_birthdayController.text);
   }
 
   @override
@@ -51,7 +88,9 @@ class ProfileDetailsFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         DropdownButtonFormField<String>(
-          initialValue: gender,
+          // Rebuild the field when an external reset changes the selection.
+          key: ValueKey<String>('gender-${widget.gender ?? 'none'}'),
+          initialValue: widget.gender,
           isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'Gender',
@@ -65,9 +104,9 @@ class ProfileDetailsFields extends StatelessWidget {
                 ),
               )
               .toList(),
-          onChanged: enabled
+          onChanged: widget.enabled
               ? (value) {
-                  if (value != null) onGenderChanged(value);
+                  if (value != null) widget.onGenderChanged(value);
                 }
               : null,
           validator: (value) {
@@ -79,29 +118,19 @@ class ProfileDetailsFields extends StatelessWidget {
           },
         ),
         const SizedBox(height: 16),
-        FormField<DateTime>(
-          initialValue: birthday,
-          validator: Validators.birthday,
-          builder: (field) => InkWell(
-            onTap: enabled ? () => _pickBirthday(context, field) : null,
-            borderRadius: BorderRadius.circular(4),
-            child: InputDecorator(
-              isEmpty: birthday == null,
-              decoration: InputDecoration(
-                labelText: 'Birthday',
-                prefixIcon: const Icon(Icons.cake_outlined),
-                suffixIcon: const Icon(Icons.calendar_today_rounded),
-                errorText: field.errorText,
-              ),
-              child: Text(
-                birthday == null
-                    ? 'Select your birthday'
-                    : AppHelpers.formatDate(birthday),
-                style: birthday == null
-                    ? TextStyle(color: scheme.onSurfaceVariant)
-                    : null,
-              ),
-            ),
+        TextFormField(
+          key: _birthdayFieldKey,
+          controller: _birthdayController,
+          readOnly: true,
+          enabled: widget.enabled,
+          onTap: widget.enabled ? _pickBirthday : null,
+          validator: (_) => Validators.birthday(widget.birthday),
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          decoration: const InputDecoration(
+            labelText: 'Birthday',
+            hintText: 'Select your birthday',
+            prefixIcon: Icon(Icons.cake_outlined),
+            suffixIcon: Icon(Icons.calendar_today_rounded),
           ),
         ),
         const SizedBox(height: 6),

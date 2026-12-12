@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../providers/tenant_houses_provider.dart';
 import '../../providers/tenant_reservations_provider.dart';
 import '../../providers/tenant_rooms_provider.dart';
 import '../../widgets/app_navigation_bar.dart';
 import '../../widgets/user_avatar.dart';
 import '../shared/account_screen.dart';
-import 'browse_rooms_screen.dart';
+import 'browse_houses_screen.dart';
 import 'my_rental_screen.dart';
 import 'payments_screen.dart';
 import 'tenant_maintenance_screen.dart';
@@ -22,11 +23,12 @@ class TenantShell extends StatefulWidget {
 class _TenantShellState extends State<TenantShell> {
   int _index = 0;
   late final TenantRoomsProvider _rooms;
+  late final TenantHousesProvider _houses;
   late final TenantReservationsProvider _reservations;
   late final List<Widget> _tabs;
 
   static const List<String> _titles = <String>[
-    'Browse rooms',
+    'Browse houses',
     'My rental',
     'Payments',
     'Maintenance',
@@ -37,9 +39,10 @@ class _TenantShellState extends State<TenantShell> {
   void initState() {
     super.initState();
     _rooms = context.read<TenantRoomsProvider>();
+    _houses = context.read<TenantHousesProvider>();
     _reservations = context.read<TenantReservationsProvider>();
     _tabs = <Widget>[
-      const BrowseRoomsScreen(),
+      const BrowseHousesScreen(),
       MyRentalScreen(
         onBrowse: () => _select(0),
         onOpenPayments: () => _select(2),
@@ -55,6 +58,7 @@ class _TenantShellState extends State<TenantShell> {
       final user = context.read<AuthProvider>().user;
       if (user == null) return;
       _rooms.watchAll();
+      _houses.watchAll();
       _reservations.watchMine(user.uid);
     });
   }
@@ -62,6 +66,7 @@ class _TenantShellState extends State<TenantShell> {
   @override
   void dispose() {
     _rooms.stop();
+    _houses.stop();
     _reservations.stop();
     super.dispose();
   }

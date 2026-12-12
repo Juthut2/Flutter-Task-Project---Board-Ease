@@ -4,10 +4,11 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/helpers.dart';
 import '../../core/owner_stats.dart';
+import '../../models/boarding_house.dart';
+import '../../providers/boarding_house_provider.dart';
 import '../../providers/payments_provider.dart';
 import '../../providers/reservations_provider.dart';
 import '../../providers/rooms_provider.dart';
-import '../../providers/tenants_provider.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/load_more_button.dart';
@@ -32,12 +33,15 @@ class _OverdueTenantsScreenState extends State<OverdueTenantsScreen> {
     final roomsProvider = context.watch<RoomsProvider>();
     final paymentsProvider = context.watch<PaymentsProvider>();
     final reservationsProvider = context.watch<ReservationsProvider>();
-    final tenantsProvider = context.watch<TenantsProvider>();
+    final rules =
+        context.watch<BoardingHouseProvider>().house?.rules ??
+        const HouseRules();
 
     final stats = OwnerStats.compute(
       rooms: roomsProvider.rooms,
       reservations: reservationsProvider.reservations,
       payments: paymentsProvider.payments,
+      rules: rules,
     );
     final error =
         roomsProvider.errorMessage ??
@@ -79,8 +83,8 @@ class _OverdueTenantsScreenState extends State<OverdueTenantsScreen> {
                 icon: Icons.task_alt_rounded,
                 title: 'No overdue tenants',
                 message:
-                    'Every occupied room has a verified payment for this '
-                    'month.',
+                    'Every occupied room has a full verified rent payment '
+                    'for this month.',
               )
             else ...[
               SectionHeader(
@@ -88,16 +92,16 @@ class _OverdueTenantsScreenState extends State<OverdueTenantsScreen> {
                     '${stats.overdueTenants} overdue '
                     '${stats.overdueTenants == 1 ? 'tenant' : 'tenants'}',
                 subtitle:
-                    'No verified payment for '
+                    'Rent is past due for '
                     '${AppHelpers.formatMonth(AppHelpers.currentMonth())}',
               ),
               const SizedBox(height: 10),
               for (final room in visible) ...<Widget>[
                 _OverdueCard(
                   roomName: room.name.isEmpty ? 'Untitled room' : room.name,
-                  tenantName:
-                      tenantsProvider.tenantById(room.tenantId ?? '')?.name ??
-                      'Tenant',
+                  tenantName: room.tenantName.isEmpty
+                      ? 'Tenant'
+                      : room.tenantName,
                   monthlyRate: room.monthlyRate,
                   onOpenTenant: room.tenantId == null
                       ? null

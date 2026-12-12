@@ -23,8 +23,11 @@ class RoomService {
   CollectionReference<Map<String, dynamic>> get _rooms =>
       _firestore.collection(AppConstants.roomsCollection);
 
-  Stream<List<Room>> watchOwnerRooms(String ownerId) {
-    return _rooms.where('ownerId', isEqualTo: ownerId).snapshots().map((
+  /// Live rooms for one boarding house. Each room stores its house document ID
+  /// in `houseId`, so this query keeps one house's rooms separate from every
+  /// other house owned by the same owner or by another owner.
+  Stream<List<Room>> watchHouseRooms(String houseId) {
+    return _rooms.where('houseId', isEqualTo: houseId).snapshots().map((
       snapshot,
     ) {
       final rooms = snapshot.docs
@@ -32,6 +35,28 @@ class RoomService {
           .toList();
       rooms.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return rooms;
+    });
+  }
+
+  /// Live room totals per house for the owner's house list.
+  Stream<Map<String, int>> watchOwnerRoomCounts(String ownerId) {
+    if (ownerId.trim().isEmpty) {
+      return Stream<Map<String, int>>.value(const <String, int>{});
+    }
+    return _rooms.where('ownerId', isEqualTo: ownerId).snapshots().map((
+      snapshot,
+    ) {
+      final counts = <String, int>{};
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final houseId =
+            (data['houseId'] as String?)?.trim() ??
+            (data['ownerId'] as String?)?.trim() ??
+            '';
+        if (houseId.isEmpty) continue;
+        counts[houseId] = (counts[houseId] ?? 0) + 1;
+      }
+      return counts;
     });
   }
 
@@ -48,6 +73,12 @@ class RoomService {
   }
 
   Future<void> createRoom(Room room) async {
+    if (room.houseId.trim().isEmpty) {
+      throw const RoomFailure('Choose the boarding house for this room.');
+    }
+    if (room.ownerId.trim().isEmpty) {
+      throw const RoomFailure('This room could not be identified.');
+    }
     try {
       await _rooms.add(room.toMap());
     } catch (error) {

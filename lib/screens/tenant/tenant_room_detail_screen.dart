@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/boarding_house.dart';
 import '../../models/room.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/tenant_houses_provider.dart';
 import '../../providers/tenant_reservations_provider.dart';
 import '../../providers/tenant_rooms_provider.dart';
 import '../../widgets/empty_state.dart';
@@ -17,15 +19,22 @@ class TenantRoomDetailScreen extends StatelessWidget {
 
   final String roomId;
 
-  Future<void> _reserve(BuildContext context, Room room) async {
+  Future<void> _reserve(
+    BuildContext context,
+    Room room,
+    BoardingHouse? house,
+  ) async {
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => ReserveRoomScreen(room: room)),
+      MaterialPageRoute<bool>(
+        builder: (_) => ReserveRoomScreen(room: room, house: house),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final roomsProvider = context.watch<TenantRoomsProvider>();
+    final housesProvider = context.watch<TenantHousesProvider>();
     final reservations = context.watch<TenantReservationsProvider>();
     final room = roomsProvider.roomById(roomId);
     if (room == null) {
@@ -53,15 +62,17 @@ class TenantRoomDetailScreen extends StatelessWidget {
         );
     final blocking = reservations.blockingForRoom(room.id);
     final canReserve = room.isAvailable && blocking == null && !hasActiveRental;
+    final house = housesProvider.houseForRoom(room);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Room details')),
       body: TenantRoomDetailBody(
         room: room,
+        house: house,
         blocking: blocking,
         hasActiveRental: hasActiveRental,
         canReserve: canReserve,
-        onReserve: () => _reserve(context, room),
+        onReserve: () => _reserve(context, room, house),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/constants.dart';
 import '../models/reservation.dart';
 import '../models/room.dart';
+import '../models/tenant_snapshot.dart';
 import 'data_errors.dart';
 
 /// A safe, user-facing reservation data failure.
@@ -21,16 +22,30 @@ class ReservationService {
 
   final FirebaseFirestore _firestore;
 
-  Stream<List<Reservation>> watchAll() {
+  /// Live reservations for one boarding house, newest first.
+  ///
+  /// Both `ownerId` and `houseId` are filters so the query matches the
+  /// security rules: only the owner of the house can list its reservations.
+  /// The pair needs a composite index (see `firestore.indexes.json`).
+  Stream<List<Reservation>> watchHouseReservations(
+    String houseId, {
+    required String ownerId,
+  }) {
+    if (ownerId.trim().isEmpty || houseId.trim().isEmpty) {
+      return Stream<List<Reservation>>.value(const <Reservation>[]);
+    }
     return _firestore
         .collection(AppConstants.reservationsCollection)
-        .orderBy('createdAt', descending: true)
+        .where('ownerId', isEqualTo: ownerId)
+        .where('houseId', isEqualTo: houseId)
         .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
+        .map((snapshot) {
+          final reservations = snapshot.docs
               .map((doc) => Reservation.fromMap(doc.id, doc.data()))
-              .toList(),
-        );
+              .toList();
+          reservations.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return reservations;
+        });
   }
 
   /// Live reservations that belong to one tenant, newest first.
@@ -49,13 +64,25 @@ class ReservationService {
   }
 
   /// Creates a pending reservation after checking the requested move-in date.
+  ///
+  /// `houseId` comes from the room so the owner's `houseId` query can see the
+  /// request. The tenant snapshot keeps owner cards readable without an
+  /// account-document lookup.
   Future<void> createReservation({
     required String roomId,
+    required String houseId,
+    required String ownerId,
     required String tenantId,
+    required TenantSnapshot tenantSnapshot,
     required DateTime moveInDate,
   }) async {
-    if (roomId.isEmpty || tenantId.isEmpty) {
+    if (roomId.isEmpty || tenantId.isEmpty || houseId.isEmpty) {
       throw const ReservationFailure('This request could not be prepared.');
+    }
+    if (ownerId.isEmpty) {
+      throw const ReservationFailure(
+        'This room is missing its owner information. Refresh the room list.',
+      );
     }
     final today = DateTime.now();
     final date = DateTime(moveInDate.year, moveInDate.month, moveInDate.day);
@@ -71,7 +98,10 @@ class ReservationService {
           .add(
             Reservation(
               roomId: roomId,
+              houseId: houseId,
+              ownerId: ownerId,
               tenantId: tenantId,
+              tenantSnapshot: tenantSnapshot,
               status: ReservationStatus.pending,
               moveInDate: date,
               createdAt: DateTime.now(),
@@ -173,6 +203,7 @@ class ReservationService {
         transaction.update(roomRef, <String, dynamic>{
           'status': RoomStatus.occupied.value,
           'tenantId': reservation.tenantId,
+          ...reservation.tenantSnapshot.toMap(),
         });
       });
     } on ReservationFailure {

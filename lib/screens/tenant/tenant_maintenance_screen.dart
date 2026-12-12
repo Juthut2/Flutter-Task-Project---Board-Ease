@@ -124,7 +124,11 @@ class _TenantMaintenanceScreenState extends State<TenantMaintenanceScreen> {
               if (constraints.maxWidth < 340) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[helper, const SizedBox(height: 10), button],
+                  children: <Widget>[
+                    helper,
+                    const SizedBox(height: 10),
+                    button,
+                  ],
                 );
               }
               return Row(
@@ -184,7 +188,7 @@ class _TenantMaintenanceScreenState extends State<TenantMaintenanceScreen> {
                 action: FilledButton.icon(
                   onPressed: widget.onBrowse,
                   icon: const Icon(Icons.search_rounded),
-                  label: const Text('Browse rooms'),
+                  label: const Text('Browse houses'),
                 ),
               )
             else if (visible.isEmpty)

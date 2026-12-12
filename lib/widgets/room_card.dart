@@ -7,9 +7,18 @@ import 'status_chip.dart';
 
 /// Room summary card shared by the owner's room list and tenant browse screen.
 class RoomCard extends StatelessWidget {
-  const RoomCard({super.key, required this.room, this.onTap, this.trailing});
+  const RoomCard({
+    super.key,
+    required this.room,
+    this.houseName,
+    this.onTap,
+    this.trailing,
+  });
 
   final Room room;
+
+  /// Optional boarding house label shown to tenants browsing multiple houses.
+  final String? houseName;
   final VoidCallback? onTap;
   final Widget? trailing;
 
@@ -67,6 +76,18 @@ class RoomCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
+                    if (houseName != null && houseName!.trim().isNotEmpty) ...[
+                      Text(
+                        houseName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
                     Wrap(
                       spacing: 8,
                       runSpacing: 4,

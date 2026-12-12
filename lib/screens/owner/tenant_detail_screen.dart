@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/helpers.dart';
 import '../../models/app_user.dart';
 import '../../models/room.dart';
 import '../../providers/rooms_provider.dart';
@@ -33,17 +32,17 @@ class TenantDetailScreen extends StatelessWidget {
     final tenant = tenantsProvider.tenantById(tenantId);
 
     if (tenant == null) {
-      final error = tenantsProvider.errorMessage;
+      final error = roomsProvider.errorMessage;
       return Scaffold(
         appBar: AppBar(title: const Text('Tenant details')),
-        body: tenantsProvider.isLoading
+        body: roomsProvider.isLoading
             ? const LoadingView(message: 'Loading tenant...')
             : error != null
-            ? ErrorView(message: error, onRetry: tenantsProvider.retry)
+            ? ErrorView(message: error, onRetry: roomsProvider.retry)
             : const EmptyState(
                 icon: Icons.person_off_outlined,
                 title: 'Tenant not found',
-                message: 'This tenant profile may no longer be available.',
+                message: 'This tenant is not assigned to one of your rooms.',
               ),
       );
     }
@@ -61,7 +60,7 @@ class TenantDetailScreen extends StatelessWidget {
           const SizedBox(height: 22),
           const SectionHeader(
             title: 'Contact information',
-            subtitle: 'Registered account details',
+            subtitle: 'Shared from your room record',
           ),
           const SizedBox(height: 8),
           Card(
@@ -70,21 +69,15 @@ class TenantDetailScreen extends StatelessWidget {
               child: Column(
                 children: <Widget>[
                   _InfoRow(
-                    icon: Icons.email_outlined,
-                    label: 'Email',
-                    value: tenant.email,
-                  ),
-                  const Divider(),
-                  _InfoRow(
                     icon: Icons.phone_outlined,
                     label: 'Phone',
                     value: tenant.phone.isEmpty ? 'Not provided' : tenant.phone,
                   ),
                   const Divider(),
                   _InfoRow(
-                    icon: Icons.calendar_today_outlined,
-                    label: 'Member since',
-                    value: AppHelpers.formatDate(tenant.createdAt),
+                    icon: Icons.badge_outlined,
+                    label: 'Tenant',
+                    value: tenant.name.isEmpty ? 'Not provided' : tenant.name,
                   ),
                 ],
               ),
@@ -164,7 +157,7 @@ class _ProfileCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              tenant.email,
+              tenant.phone.isEmpty ? 'Phone not provided' : tenant.phone,
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,

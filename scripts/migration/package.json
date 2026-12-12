@@ -1,0 +1,26 @@
+{
+  "name": "boardease-phase0-migration",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backup, inventory, and idempotent Firestore migrations for BoardEase, including the Phase F.5 multi-house conversion.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "credential:create": "node create-local-credential.js",
+    "credential:remove": "node remove-local-credential.js",
+    "inspect": "node inspect.js",
+    "backup": "node backup.js --with-auth-export",
+    "migrate:dry": "node migrate.js",
+    "migrate:apply": "node migrate.js --apply",
+    "migrate:multi:dry": "node migrate-multi-house.js",
+    "migrate:multi:apply": "node migrate-multi-house.js --apply",
+    "verify": "node migrate.js --verify",
+    "restore:dry": "node restore.js",
+    "restore:apply": "node restore.js --apply"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

@@ -35,6 +35,14 @@ service cloud.firestore {
         && userRole() == 'tenant';
     }
 
+    // Administrators are provisioned manually in the Firebase console. The app
+    // never offers administrator self-registration (see the users create rule).
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(currentUid()))
+        && userRole() == 'admin';
+    }
+
     function isNonEmptyString(value) {
       return value is string && value.size() > 0;
     }
@@ -223,13 +231,57 @@ service cloud.firestore {
         );
     }
 
+    function reservationExists(reservationId) {
+      return exists(
+        /databases/$(database)/documents/reservations/$(reservationId)
+      );
+    }
+
+    function reservationData(reservationId) {
+      return get(
+        /databases/$(database)/documents/reservations/$(reservationId)
+      ).data;
+    }
+
+    // Move-in payments must point at the approved reservation that made the
+    // tenant eligible for this room. This also stops invented move-in charges.
+    function approvedRentalValid(reservationId, houseId, roomId) {
+      return isNonEmptyString(reservationId)
+        && reservationExists(reservationId)
+        && reservationData(reservationId).get('tenantId', '') == currentUid()
+        && reservationData(reservationId).get('status', '') == 'approved'
+        && reservationData(reservationId).get('houseId', '') == houseId
+        && reservationData(reservationId).get('roomId', '') == roomId;
+    }
+
+    // The tenant cannot choose a smaller move-in charge than the room rent and
+    // house policy require. Deposits remain a separate component of the total.
+    function moveInPaymentMatchesHousePolicy(data) {
+      let room = roomData(data.roomId);
+      let house = houseData(room.houseId);
+      let policy = house.get('houseRules', house.get('rules', {}));
+      return policy is map
+        && data.rentAmount == room.monthlyRate * policy.advanceMonths
+        && data.depositAmount == room.monthlyRate * policy.depositMonths
+        && data.rentMonths == policy.advanceMonths;
+    }
+
+    // House reviews only need an approved rental somewhere in that house.
+    function approvedHouseRentalValid(reservationId, houseId) {
+      return isNonEmptyString(reservationId)
+        && reservationExists(reservationId)
+        && reservationData(reservationId).get('tenantId', '') == currentUid()
+        && reservationData(reservationId).get('status', '') == 'approved'
+        && reservationData(reservationId).get('houseId', '') == houseId;
+    }
+
     // ---------------------------------------------------------------------
     // Users: self-only, role immutable after creation. Owners and tenants may
     // self-register; an admin role is never accepted here.
     // ---------------------------------------------------------------------
 
     match /users/{userId} {
-      allow read: if isSelf(userId);
+      allow read: if isSelf(userId) || isAdmin();
 
       allow create: if isSelf(userId)
         && request.resource.data.role in ['tenant', 'owner']
@@ -328,12 +380,24 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------
-    // Rooms: signed-in users can browse; only the owning owner can write, and a
-    // room must reference a house that the same owner owns.
+    // Rooms: available rooms form the tenant directory; occupied rooms also
+    // carry a tenant snapshot, so reads are scoped to the assigned tenant, the
+    // owning owner, and admins. Only the owning owner can write, and a room
+    // must reference a house that the same owner owns.
     // ---------------------------------------------------------------------
 
     match /rooms/{roomId} {
-      allow read: if signedIn();
+      // Available rooms are the public directory. An owner may read their own
+      // rooms, a tenant may read their current rental, and admins may inspect
+      // all rooms. Occupied rooms carry tenant snapshots, so they are not
+      // readable by unrelated tenants.
+      allow read: if signedIn()
+        && (
+          resource.data.get('status', '') == 'available'
+          || resource.data.get('tenantId', '') == currentUid()
+          || (isOwner() && resource.data.get('ownerId', '') == currentUid())
+          || isAdmin()
+        );
 
       allow create: if isOwner()
         && request.resource.data.ownerId == currentUid()
@@ -370,7 +434,8 @@ service cloud.firestore {
 
     match /reservations/{reservationId} {
       allow read: if (isOwner() && ownerOwnsReservation(resource.data))
-        || (signedIn() && resource.data.get('tenantId', '') == currentUid());
+        || (signedIn() && resource.data.get('tenantId', '') == currentUid())
+        || isAdmin();
 
       allow create: if isTenant()
         && request.resource.data.keys().hasAll([
@@ -425,7 +490,8 @@ service cloud.firestore {
 
     match /payments/{paymentId} {
       allow read: if (isOwner() && ownerOwnsReservation(resource.data))
-        || (signedIn() && resource.data.get('tenantId', '') == currentUid());
+        || (signedIn() && resource.data.get('tenantId', '') == currentUid())
+        || isAdmin();
 
       allow create: if isTenant()
         && request.resource.data.keys().hasAll([
@@ -435,6 +501,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
              'roomId', 'houseId', 'ownerId', 'tenantId', 'tenantName',
              'tenantPhone', 'tenantPhotoUrl', 'amount', 'month', 'paymentType',
+             'rentAmount', 'depositAmount', 'rentMonths', 'reservationId',
              'method', 'proofUrl', 'status', 'createdAt'
            ])
         && request.resource.data.tenantId == currentUid()
@@ -453,6 +520,37 @@ service cloud.firestore {
         && isNonEmptyString(request.resource.data.month)
         && request.resource.data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && request.resource.data.paymentType in ['monthly', 'move_in']
+        && (
+             (
+               request.resource.data.paymentType == 'monthly'
+               && !request.resource.data.keys().hasAny([
+                    'rentAmount', 'depositAmount', 'rentMonths', 'reservationId'
+                  ])
+             )
+             || (
+               request.resource.data.paymentType == 'move_in'
+               && request.resource.data.keys().hasAll([
+                    'rentAmount', 'depositAmount', 'rentMonths',
+                    'reservationId'
+                  ])
+               && request.resource.data.rentAmount is number
+               && request.resource.data.rentAmount > 0
+               && request.resource.data.depositAmount is number
+               && request.resource.data.depositAmount >= 0
+               && request.resource.data.rentMonths is int
+               && request.resource.data.rentMonths >= 1
+               && request.resource.data.rentMonths <= 3
+               && request.resource.data.amount
+                    == request.resource.data.rentAmount
+                       + request.resource.data.depositAmount
+                && approvedRentalValid(
+                     request.resource.data.reservationId,
+                     request.resource.data.houseId,
+                     request.resource.data.roomId
+                   )
+                && moveInPaymentMatchesHousePolicy(request.resource.data)
+              )
+           )
         && request.resource.data.method in [
              'gcash', 'bank', 'cash', 'online'
            ]
@@ -482,15 +580,26 @@ service cloud.firestore {
         && request.resource.data.status in ['verified', 'rejected']
         && request.resource.data.diff(resource.data)
              .affectedKeys()
-             .hasOnly(['status', 'verifiedAt', 'verifiedBy'])
+             .hasOnly([
+               'status', 'verifiedAt', 'verifiedBy', 'reviewedAt',
+               'rejectionReason'
+             ])
         && (
              (
                request.resource.data.status == 'verified'
                && request.resource.data.verifiedAt is timestamp
                && request.resource.data.verifiedBy == currentUid()
+               && !request.resource.data.diff(resource.data)
+                    .affectedKeys()
+                    .hasAny(['reviewedAt', 'rejectionReason'])
              )
              || (
                request.resource.data.status == 'rejected'
+               && request.resource.data.reviewedAt is timestamp
+               && isNonEmptyString(
+                    request.resource.data.get('rejectionReason', '')
+                  )
+               && request.resource.data.rejectionReason.size() <= 200
                && !request.resource.data.diff(resource.data)
                     .affectedKeys()
                     .hasAny(['verifiedAt', 'verifiedBy'])
@@ -506,7 +615,8 @@ service cloud.firestore {
 
     match /maintenance/{requestId} {
       allow read: if (isOwner() && ownerOwnsReservation(resource.data))
-        || (signedIn() && resource.data.get('tenantId', '') == currentUid());
+        || (signedIn() && resource.data.get('tenantId', '') == currentUid())
+        || isAdmin();
 
       allow create: if isTenant()
         && request.resource.data.keys().hasAll([
@@ -548,6 +658,89 @@ service cloud.firestore {
              .affectedKeys()
              .hasOnly(['status']);
 
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Reviews: public to signed-in users, but only a tenant with an approved
+    // reservation for that house or room can create their own review. Owners
+    // and admins can read reviews and can never write or edit them.
+    // ---------------------------------------------------------------------
+
+    match /reviews/{reviewId} {
+      allow read: if signedIn();
+
+      allow create: if isTenant()
+        && request.resource.data.keys().hasAll([
+             'targetType', 'houseId', 'ownerId', 'tenantId', 'tenantName',
+             'reservationId', 'stars', 'comment', 'createdAt', 'updatedAt'
+           ])
+        && request.resource.data.keys().hasOnly([
+             'targetType', 'houseId', 'roomId', 'ownerId', 'tenantId',
+             'tenantName', 'reservationId', 'stars', 'comment', 'createdAt',
+             'updatedAt'
+           ])
+        && request.resource.data.tenantId == currentUid()
+        && request.resource.data.targetType in ['house', 'room']
+        && isNonEmptyString(request.resource.data.houseId)
+        && houseExists(request.resource.data.houseId)
+        && request.resource.data.ownerId
+             == houseData(request.resource.data.houseId).get('ownerId', '')
+        && isNonEmptyString(request.resource.data.reservationId)
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1
+        && request.resource.data.stars <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 500
+        && request.resource.data.tenantName is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (
+             (
+               request.resource.data.targetType == 'house'
+               && !request.resource.data.keys().hasAny(['roomId'])
+               && reviewId
+                    == request.resource.data.tenantId + '__house__'
+                       + request.resource.data.houseId
+               && approvedHouseRentalValid(
+                    request.resource.data.reservationId,
+                    request.resource.data.houseId
+                  )
+             )
+             || (
+               request.resource.data.targetType == 'room'
+               && isNonEmptyString(
+                    request.resource.data.get('roomId', '')
+                  )
+               && roomExists(request.resource.data.roomId)
+               && roomData(request.resource.data.roomId).get('houseId', '')
+                    == request.resource.data.houseId
+               && roomData(request.resource.data.roomId).get('ownerId', '')
+                    == request.resource.data.ownerId
+               && reviewId
+                    == request.resource.data.tenantId + '__room__'
+                       + request.resource.data.roomId
+               && approvedRentalValid(
+                    request.resource.data.reservationId,
+                    request.resource.data.houseId,
+                    request.resource.data.roomId
+                  )
+             )
+           );
+
+      allow update: if isTenant()
+        && resource.data.get('tenantId', '') == currentUid()
+        && request.resource.data.diff(resource.data)
+             .affectedKeys()
+             .hasOnly(['stars', 'comment', 'updatedAt'])
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1
+        && request.resource.data.stars <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 500
+        && request.resource.data.updatedAt is timestamp;
+
+      // Reviews are never deleted so rating history stays auditable.
       allow delete: if false;
     }
 

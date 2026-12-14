@@ -57,7 +57,7 @@ class _TenantShellState extends State<TenantShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final user = context.read<AuthProvider>().user;
       if (user == null) return;
-      _rooms.watchAll();
+      _rooms.watchAll(tenantId: user.uid);
       _houses.watchAll();
       _reservations.watchMine(user.uid);
     });

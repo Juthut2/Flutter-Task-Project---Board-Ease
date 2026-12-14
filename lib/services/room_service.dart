@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/constants.dart';
 import '../models/room.dart';
@@ -15,27 +16,42 @@ class RoomFailure implements Exception {
 }
 
 class RoomService {
-  RoomService({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+  RoomService({FirebaseFirestore? firestore, FirebaseAuth? auth})
+    : _firestore = firestore ?? FirebaseFirestore.instance,
+      _auth = auth ?? FirebaseAuth.instance;
 
   final FirebaseFirestore _firestore;
+  final FirebaseAuth _auth;
 
   CollectionReference<Map<String, dynamic>> get _rooms =>
       _firestore.collection(AppConstants.roomsCollection);
 
-  /// Live rooms for one boarding house. Each room stores its house document ID
-  /// in `houseId`, so this query keeps one house's rooms separate from every
-  /// other house owned by the same owner or by another owner.
+  /// Live rooms for one boarding house owned by the signed-in owner.
+  ///
+  /// The `ownerId` filter is required by the room read rule and is backed by
+  /// the `rooms(ownerId, houseId)` composite index in `firestore.indexes.json`.
   Stream<List<Room>> watchHouseRooms(String houseId) {
-    return _rooms.where('houseId', isEqualTo: houseId).snapshots().map((
-      snapshot,
-    ) {
-      final rooms = snapshot.docs
-          .map((doc) => Room.fromMap(doc.id, doc.data()))
-          .toList();
-      rooms.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return rooms;
-    });
+    final ownerId = _auth.currentUser?.uid ?? '';
+    if (houseId.isEmpty || ownerId.isEmpty) {
+      return Stream<List<Room>>.value(const <Room>[]);
+    }
+    return _rooms
+        .where('ownerId', isEqualTo: ownerId)
+        .where('houseId', isEqualTo: houseId)
+        .snapshots()
+        .map(_parse);
+  }
+
+  /// Live rooms for every house owned by [ownerId].
+  ///
+  /// Used by the finance "All houses" view. The query is a single equality
+  /// filter on `ownerId`, which the security rules allow for the signed-in
+  /// owner and which Firestore indexes automatically.
+  Stream<List<Room>> watchOwnerRooms(String ownerId) {
+    if (ownerId.trim().isEmpty) {
+      return Stream<List<Room>>.value(const <Room>[]);
+    }
+    return _rooms.where('ownerId', isEqualTo: ownerId).snapshots().map(_parse);
   }
 
   /// Live room totals per house for the owner's house list.
@@ -60,16 +76,43 @@ class RoomService {
     });
   }
 
-  /// Live room directory for tenants, including occupied rooms so an active
-  /// rental can still be displayed after its room leaves the browse list.
+  /// Available rooms that any signed-in tenant may browse.
+  Stream<List<Room>> watchAvailableRooms() {
+    return _rooms
+        .where('status', isEqualTo: 'available')
+        .snapshots()
+        .map(_parse);
+  }
+
+  /// The rooms currently assigned to [tenantId].
+  ///
+  /// Occupied rooms carry tenant snapshots, so the room rule only exposes them
+  /// to their own tenant, their owner, and administrators.
+  Stream<List<Room>> watchTenantRooms(String tenantId) {
+    if (tenantId.trim().isEmpty) {
+      return Stream<List<Room>>.value(const <Room>[]);
+    }
+    return _rooms
+        .where('tenantId', isEqualTo: tenantId)
+        .snapshots()
+        .map(_parse);
+  }
+
+  /// Live room directory without a filter.
+  ///
+  /// Retained for administrator tooling; tenant screens must use
+  /// [watchAvailableRooms] and [watchTenantRooms] so the room read rule can
+  /// prove each document is allowed.
   Stream<List<Room>> watchAllRooms() {
-    return _rooms.snapshots().map((snapshot) {
-      final rooms = snapshot.docs
-          .map((doc) => Room.fromMap(doc.id, doc.data()))
-          .toList();
-      rooms.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return rooms;
-    });
+    return _rooms.snapshots().map(_parse);
+  }
+
+  List<Room> _parse(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    final rooms = snapshot.docs
+        .map((doc) => Room.fromMap(doc.id, doc.data()))
+        .toList();
+    rooms.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return rooms;
   }
 
   Future<void> createRoom(Room room) async {

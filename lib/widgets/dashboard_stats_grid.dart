@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_status_colors.dart';
 import '../core/helpers.dart';
 import '../core/owner_stats.dart';
 import 'stat_card.dart';
@@ -41,7 +42,7 @@ class DashboardStatsGrid extends StatelessWidget {
         label: 'Available',
         value: '${stats.availableRooms}',
         icon: Icons.check_circle_outline_rounded,
-        color: const Color(0xFF137A5B),
+        color: AppStatusColors.verified,
         caption: 'Ready to reserve',
         onTap: onOpenAvailable,
       ),
@@ -49,7 +50,7 @@ class DashboardStatsGrid extends StatelessWidget {
         label: 'Occupied',
         value: '${stats.occupiedRooms}',
         icon: Icons.people_outline_rounded,
-        color: const Color(0xFF2563EB),
+        color: AppStatusColors.inProgress,
         caption: 'Tenants assigned',
         onTap: onOpenOccupied,
       ),
@@ -57,7 +58,7 @@ class DashboardStatsGrid extends StatelessWidget {
         label: 'Pending requests',
         value: '${stats.pendingReservations}',
         icon: Icons.hourglass_top_rounded,
-        color: const Color(0xFFB26A00),
+        color: AppStatusColors.pending,
         caption: 'Awaiting your review',
         onTap: onOpenPending,
       ),
@@ -66,14 +67,14 @@ class DashboardStatsGrid extends StatelessWidget {
         value: AppHelpers.formatCompactCurrency(stats.monthlyCollections),
         icon: Icons.payments_outlined,
         color: scheme.tertiary,
-        caption: 'Verified this month',
+        caption: 'Received this month',
         onTap: onOpenFinance,
       ),
       StatCard(
         label: 'Overdue tenants',
         value: '${stats.overdueTenants}',
         icon: Icons.warning_amber_rounded,
-        color: const Color(0xFFB3261E),
+        color: AppStatusColors.overdue,
         caption: 'Past due, not fully paid',
         onTap: onOpenOverdue,
       ),

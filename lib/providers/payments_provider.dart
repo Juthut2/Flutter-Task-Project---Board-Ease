@@ -82,8 +82,16 @@ class PaymentsProvider extends ChangeNotifier {
     watchHouse(houseId, ownerId: ownerId, force: true);
   }
 
-  Future<void> decide(Payment payment, {required bool approve}) {
-    return _service.decide(paymentId: payment.id, approve: approve);
+  Future<void> decide(
+    Payment payment, {
+    required bool approve,
+    String? rejectionReason,
+  }) {
+    return _service.decide(
+      paymentId: payment.id,
+      approve: approve,
+      rejectionReason: rejectionReason,
+    );
   }
 
   int get pendingCount =>

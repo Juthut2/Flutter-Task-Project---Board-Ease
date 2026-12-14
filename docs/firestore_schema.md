@@ -193,10 +193,12 @@ The rules in `firestore.rules` are deny-by-default:
   only the owner named by `ownerId` can create or update a house. New houses
   must have a generated document ID different from the owner UID. The app hides
   incomplete or inactive houses client-side. Delete is denied.
-- `rooms`: signed-in read; only the owner can write, and the referenced house
-  must belong to that owner. A pre-migration room whose `houseId` is still the
-  owner UID can be edited by that owner until the Phase F.5 migration runs; new
-  rooms must use a separate house document ID. Delete is denied.
+- `rooms`: readable while the room is `available`, by the tenant currently
+  assigned to it, by its owning owner, or by an admin. Only the owner can write,
+  and the referenced house must belong to that owner. A pre-migration room whose
+  `houseId` is still the owner UID can be edited by that owner until the Phase
+  F.5 migration runs; new rooms must use a separate house document ID. Delete is
+  allowed only for the owning owner and their own house.
 - `reservations`, `payments`, `maintenance`: owner access is scoped to records
   whose `ownerId` (or legacy owner-and-house UID) matches the signed-in owner
   and whose house is still theirs. Tenants can read and update their own
@@ -210,14 +212,15 @@ The rules in `firestore.rules` are deny-by-default:
 ## Owner query isolation
 
 - Owner streams query `where('ownerId', isEqualTo: <ownerUid>)` **and**
-  `where('houseId', isEqualTo: <selectedHouseId>)` for reservations, payments,
-  and maintenance requests. Rooms use `houseId` only.
+  `where('houseId', isEqualTo: <selectedHouseId>)` for rooms, reservations,
+  payments, and maintenance requests.
 - The two equality filters match the security rules and are backed by
   `firestore.indexes.json`. Deploy them with
   `firebase deploy --only firestore:indexes` before or with the rules.
 - The selected house is held by `BoardingHouseProvider`; switching houses
   re-subscribes every owner stream.
-- Results are sorted client-side so no composite Firestore indexes are needed.
+- Results are sorted client-side; the equality filters still need the composite
+  indexes declared in `firestore.indexes.json`.
 - The owner tenant directory is derived from the `tenantId`, `tenantName`,
   `tenantPhone`, and `tenantPhotoUrl` fields on the owner's rooms. The app never
   queries `users` for owner screens.
@@ -226,8 +229,8 @@ The rules in `firestore.rules` are deny-by-default:
   read.
 
 `firestore.indexes.json` declares the `ownerId` + `houseId` composite indexes for
-`reservations`, `payments`, and `maintenance`. Deploy them before the owner
-screens run against the new rules:
+`rooms`, `reservations`, `payments`, and `maintenance`. Deploy them before the
+owner screens run against the new rules:
 
 ```powershell
 firebase deploy --only firestore:indexes

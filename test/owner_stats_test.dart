@@ -51,6 +51,8 @@ void main() {
     required String month,
     PaymentStatus status = PaymentStatus.verified,
     PaymentType paymentType = PaymentType.monthly,
+    DateTime? verifiedAt,
+    DateTime? createdAt,
   }) {
     return Payment(
       id: id,
@@ -61,7 +63,10 @@ void main() {
       paymentType: paymentType,
       proofUrl: 'https://res.cloudinary.com/demo/image/upload/proof.jpg',
       status: status,
-      createdAt: DateTime(2026, 11, 5),
+      createdAt: createdAt ?? DateTime(2026, 11, 5),
+      verifiedAt:
+          verifiedAt ??
+          (status == PaymentStatus.verified ? DateTime(2026, 11, 5) : null),
     );
   }
 
@@ -109,7 +114,7 @@ void main() {
     expect(stats.pendingReservations, 2);
   });
 
-  test('sums only verified payments for the current month', () {
+  test('sums verified payments by the month they were received', () {
     final stats = OwnerStats.compute(
       now: now,
       rooms: <Room>[room(id: 'a', status: RoomStatus.occupied, tenantId: 't1')],
@@ -130,6 +135,7 @@ void main() {
           month: '2026-11',
           status: PaymentStatus.pending,
         ),
+        // October rent received in November is November cash.
         payment(
           id: 'p3',
           roomId: 'a',
@@ -147,8 +153,31 @@ void main() {
       ],
     );
 
-    expect(stats.monthlyCollections, 5000);
+    expect(stats.monthlyCollections, 7000);
     expect(stats.overdueTenants, 0);
+  });
+
+  test('a next-month payment is counted as cash this month', () {
+    final stats = OwnerStats.compute(
+      now: now,
+      rooms: <Room>[room(id: 'a', status: RoomStatus.occupied, tenantId: 't1')],
+      reservations: const <Reservation>[],
+      payments: <Payment>[
+        payment(
+          id: 'advance',
+          roomId: 'a',
+          tenantId: 't1',
+          amount: 5000,
+          month: '2026-12',
+          verifiedAt: DateTime(2026, 11, 20),
+          createdAt: DateTime(2026, 11, 18),
+        ),
+      ],
+    );
+
+    expect(stats.monthlyCollections, 5000);
+    // November rent is still unpaid, so the tenant is overdue by now.
+    expect(stats.overdueTenants, 1);
   });
 
   test('flags occupied tenants without a verified payment', () {

@@ -45,7 +45,7 @@ class _TenantMaintenanceScreenState extends State<TenantMaintenanceScreen> {
       // it here keeps the screen correct even if it is opened on its own or
       // the shell mounted before the signed-in user was restored.
       context.read<TenantMaintenanceProvider>().watchMine(user.uid);
-      context.read<TenantRoomsProvider>().watchAll();
+      context.read<TenantRoomsProvider>().watchAll(tenantId: user.uid);
       context.read<TenantReservationsProvider>().watchMine(user.uid);
     });
   }

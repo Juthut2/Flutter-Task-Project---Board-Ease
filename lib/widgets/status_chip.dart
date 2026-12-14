@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_status_colors.dart';
 import '../models/maintenance_request.dart';
 import '../models/payment.dart';
 import '../models/reservation.dart';
@@ -18,17 +19,17 @@ class StatusChip extends StatelessWidget {
     return switch (status) {
       RoomStatus.available => const StatusChip(
         label: 'Available',
-        color: Color(0xFF137A5B),
+        color: AppStatusColors.verified,
         icon: Icons.check_circle_outline_rounded,
       ),
       RoomStatus.reserved => const StatusChip(
         label: 'Reserved',
-        color: Color(0xFFB26A00),
+        color: AppStatusColors.pending,
         icon: Icons.schedule_rounded,
       ),
       RoomStatus.occupied => const StatusChip(
         label: 'Occupied',
-        color: Color(0xFF2563EB),
+        color: AppStatusColors.inProgress,
         icon: Icons.person_outline_rounded,
       ),
     };
@@ -38,22 +39,22 @@ class StatusChip extends StatelessWidget {
     return switch (status) {
       ReservationStatus.pending => StatusChip(
         label: status.label,
-        color: const Color(0xFFB26A00),
+        color: AppStatusColors.pending,
         icon: Icons.hourglass_top_rounded,
       ),
       ReservationStatus.approved => StatusChip(
         label: status.label,
-        color: const Color(0xFF137A5B),
+        color: AppStatusColors.verified,
         icon: Icons.check_circle_outline_rounded,
       ),
       ReservationStatus.declined => StatusChip(
         label: status.label,
-        color: const Color(0xFFB3261E),
+        color: AppStatusColors.rejected,
         icon: Icons.cancel_outlined,
       ),
       ReservationStatus.cancelled => StatusChip(
         label: status.label,
-        color: const Color(0xFF6B7280),
+        color: AppStatusColors.neutral,
         icon: Icons.block_rounded,
       ),
     };
@@ -63,17 +64,17 @@ class StatusChip extends StatelessWidget {
     return switch (status) {
       PaymentStatus.pending => StatusChip(
         label: status.label,
-        color: const Color(0xFFB26A00),
+        color: AppStatusColors.pending,
         icon: Icons.hourglass_top_rounded,
       ),
       PaymentStatus.verified => StatusChip(
         label: status.label,
-        color: const Color(0xFF137A5B),
+        color: AppStatusColors.verified,
         icon: Icons.verified_outlined,
       ),
       PaymentStatus.rejected => StatusChip(
         label: status.label,
-        color: const Color(0xFFB3261E),
+        color: AppStatusColors.rejected,
         icon: Icons.cancel_outlined,
       ),
     };
@@ -83,22 +84,22 @@ class StatusChip extends StatelessWidget {
     return switch (method) {
       PaymentMethod.gcash => const StatusChip(
         label: 'GCash',
-        color: Color(0xFF2563EB),
+        color: AppStatusColors.inProgress,
         icon: Icons.account_balance_wallet_outlined,
       ),
       PaymentMethod.bank => const StatusChip(
         label: 'Bank transfer',
-        color: Color(0xFF0F766E),
+        color: AppStatusColors.bankTransfer,
         icon: Icons.account_balance_outlined,
       ),
       PaymentMethod.cash => const StatusChip(
         label: 'Cash',
-        color: Color(0xFF137A5B),
+        color: AppStatusColors.verified,
         icon: Icons.payments_outlined,
       ),
       PaymentMethod.online => const StatusChip(
         label: 'Online transfer',
-        color: Color(0xFF6B7280),
+        color: AppStatusColors.neutral,
         icon: Icons.receipt_long_outlined,
       ),
     };
@@ -108,17 +109,17 @@ class StatusChip extends StatelessWidget {
     return switch (status) {
       MaintenanceStatus.pending => StatusChip(
         label: status.label,
-        color: const Color(0xFFB26A00),
+        color: AppStatusColors.pending,
         icon: Icons.hourglass_top_rounded,
       ),
       MaintenanceStatus.inProgress => StatusChip(
         label: status.label,
-        color: const Color(0xFF2563EB),
+        color: AppStatusColors.inProgress,
         icon: Icons.build_outlined,
       ),
       MaintenanceStatus.resolved => StatusChip(
         label: status.label,
-        color: const Color(0xFF137A5B),
+        color: AppStatusColors.resolved,
         icon: Icons.check_circle_outline_rounded,
       ),
     };
@@ -129,25 +130,20 @@ class StatusChip extends StatelessWidget {
   final IconData? icon;
 
   /// Resolves a readable text/icon color for the tinted chip background.
-  ///
-  /// The supplied status colors sit on a light tint, which lowers contrast.
-  /// Darkening them on light surfaces (and lightening them on dark surfaces)
-  /// keeps labels legible without changing the recognizable tint.
   static Color foregroundFor(Color color, Brightness brightness) {
-    return brightness == Brightness.dark
-        ? Color.lerp(color, Colors.white, 0.22)!
-        : Color.lerp(color, Colors.black, 0.22)!;
+    return AppStatusColors.foreground(color, brightness);
   }
 
   @override
   Widget build(BuildContext context) {
-    final foreground = foregroundFor(color, Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
+    final foreground = AppStatusColors.foreground(color, brightness);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: AppStatusColors.surface(color, brightness),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: foreground.withValues(alpha: 0.28)),
+        border: Border.all(color: AppStatusColors.border(color, brightness)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

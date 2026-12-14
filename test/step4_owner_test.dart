@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rosalada_project_board_ease/core/theme.dart';
+import 'package:rosalada_project_board_ease/core/theme_preferences.dart';
 import 'package:rosalada_project_board_ease/models/app_user.dart';
 import 'package:rosalada_project_board_ease/models/boarding_house.dart';
 import 'package:rosalada_project_board_ease/models/maintenance_request.dart';
@@ -173,6 +174,9 @@ void main() {
   Widget harness() {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<ThemePreferences>(
+          create: (_) => ThemePreferences(),
+        ),
         ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(owner)),
         ChangeNotifierProvider<RoomsProvider>(
           create: (_) => RoomsProvider(service: _FakeRoomService([room])),

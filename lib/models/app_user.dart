@@ -5,14 +5,29 @@ import '../core/helpers.dart';
 
 enum UserRole {
   owner('owner'),
-  tenant('tenant');
+  tenant('tenant'),
+  admin('admin');
 
   const UserRole(this.value);
 
   final String value;
 
   static UserRole fromValue(String? value) {
-    return value == UserRole.owner.value ? UserRole.owner : UserRole.tenant;
+    for (final role in values) {
+      if (role.value == value) return role;
+    }
+    return UserRole.tenant;
+  }
+
+  String get label {
+    switch (this) {
+      case UserRole.owner:
+        return 'Owner';
+      case UserRole.tenant:
+        return 'Tenant';
+      case UserRole.admin:
+        return 'Administrator';
+    }
   }
 }
 
@@ -47,6 +62,10 @@ class AppUser {
   bool get isOwner => role == UserRole.owner;
 
   bool get isTenant => role == UserRole.tenant;
+
+  bool get isAdmin => role == UserRole.admin;
+
+  String get roleLabel => role.label;
 
   bool get hasCompleteProfile => gender != null && birthday != null;
 

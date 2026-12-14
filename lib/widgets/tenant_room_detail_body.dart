@@ -17,17 +17,19 @@ class TenantRoomDetailBody extends StatelessWidget {
     required this.room,
     this.house,
     required this.blocking,
-    required this.hasActiveRental,
     required this.canReserve,
     required this.onReserve,
+    this.reviewSection,
   });
 
   final Room room;
   final BoardingHouse? house;
   final Reservation? blocking;
-  final bool hasActiveRental;
   final bool canReserve;
   final VoidCallback onReserve;
+
+  /// Optional rating/review block supplied by the tenant room screen.
+  final Widget? reviewSection;
 
   @override
   Widget build(BuildContext context) {
@@ -124,19 +126,6 @@ class TenantRoomDetailBody extends StatelessWidget {
           const SizedBox(height: 18),
           _ReservationNotice(reservation: blocking!),
         ],
-        if (hasActiveRental && blocking == null) ...[
-          const SizedBox(height: 18),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'You already have an active rental. End it before reserving '
-                'another room.',
-                style: textTheme.bodyMedium?.copyWith(color: scheme.error),
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 22),
         const SectionHeader(title: 'Description'),
         const SizedBox(height: 8),
@@ -180,20 +169,41 @@ class TenantRoomDetailBody extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: canReserve ? onReserve : null,
-          icon: const Icon(Icons.event_available_rounded),
-          label: Text(_buttonLabel()),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          canReserve
-              ? 'The owner reviews every request before it is confirmed.'
-              : 'Reservation is unavailable for this room right now.',
-          textAlign: TextAlign.center,
-          style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
+        if (canReserve) ...[
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: onReserve,
+            icon: const Icon(Icons.event_available_rounded),
+            label: Text(_buttonLabel()),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'The owner reviews every request before it is confirmed.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ] else ...[
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.event_available_rounded),
+            label: Text(_buttonLabel()),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Reservation is unavailable for this room right now.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (reviewSection != null) ...[
+          const SizedBox(height: 24),
+          reviewSection!,
+        ],
       ],
     );
   }
@@ -205,7 +215,6 @@ class TenantRoomDetailBody extends StatelessWidget {
           ? 'Request pending'
           : 'You rent this room';
     }
-    if (hasActiveRental) return 'Active rental exists';
     return 'Reserve this room';
   }
 }

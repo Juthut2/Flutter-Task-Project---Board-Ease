@@ -62,10 +62,15 @@ class OwnerStats {
       if (item.status == ReservationStatus.pending) pending += 1;
     }
 
+    // Collections use the actual receipt date, not the rental month covered.
+    // A January payment verified in December belongs in December's cash total.
     var collections = 0.0;
     for (final payment in ownerPayments) {
+      final receivedMonth = AppHelpers.monthKey(
+        payment.verifiedAt ?? payment.createdAt,
+      );
       if (payment.status == PaymentStatus.verified &&
-          payment.month == month &&
+          receivedMonth == month &&
           !payment.isMoveIn &&
           !payment.paymentTypeNeedsReview) {
         collections += payment.amount;

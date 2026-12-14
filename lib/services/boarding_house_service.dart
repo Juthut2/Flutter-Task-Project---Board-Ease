@@ -70,13 +70,7 @@ class BoardingHouseService {
       await reference.set(saved.toMap());
       return saved;
     } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') {
-        throw const BoardingHouseFailure(
-          'The updated security rules are not published yet. Ask the project '
-          'owner to publish the multi-house rules, then retry.',
-        );
-      }
-      throw BoardingHouseFailure(friendlyDataMessage(error));
+      throw _failureFor(error);
     } catch (error) {
       throw BoardingHouseFailure(friendlyDataMessage(error));
     }
@@ -98,16 +92,21 @@ class BoardingHouseService {
       await _houses.doc(house.id).set(saved.toMap());
       return saved;
     } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') {
-        throw const BoardingHouseFailure(
-          'The updated security rules are not published yet. Ask the project '
-          'owner to publish the multi-house rules, then retry.',
-        );
-      }
-      throw BoardingHouseFailure(friendlyDataMessage(error));
+      throw _failureFor(error);
     } catch (error) {
       throw BoardingHouseFailure(friendlyDataMessage(error));
     }
+  }
+
+  BoardingHouseFailure _failureFor(FirebaseException error) {
+    logDataError(error);
+    if (error.code == 'permission-denied') {
+      return const BoardingHouseFailure(
+        'Firestore denied the save. Check that you are signed in as the owner '
+        'and that the latest security rules are published, then retry.',
+      );
+    }
+    return BoardingHouseFailure(friendlyDataMessage(error));
   }
 
   void _sortByCreated(List<BoardingHouse> houses) {

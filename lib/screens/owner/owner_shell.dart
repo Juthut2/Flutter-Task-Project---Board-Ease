@@ -157,18 +157,23 @@ class _OwnerShellState extends State<OwnerShell> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
-    final rooms = context.watch<RoomsProvider>().rooms;
+    final roomsProvider = context.watch<RoomsProvider>();
+    final rooms = roomsProvider.rooms;
     final roomIds = rooms.map((room) => room.id).toSet();
-    final pendingReservations = context
-        .watch<ReservationsProvider>()
-        .pendingCount(rooms);
-    final pendingMaintenance = context
-        .watch<MaintenanceProvider>()
-        .pendingCountFor(roomIds);
-    final pendingPayments = context.watch<PaymentsProvider>().pendingCountFor(
-      roomIds,
-    );
+    final reservationsProvider = context.watch<ReservationsProvider>();
+    final maintenanceProvider = context.watch<MaintenanceProvider>();
+    final paymentsProvider = context.watch<PaymentsProvider>();
+    final pendingReservations = reservationsProvider.pendingCount(rooms);
+    final pendingMaintenance = maintenanceProvider.pendingCountFor(roomIds);
+    final pendingPayments = paymentsProvider.pendingCountFor(roomIds);
     final pending = pendingReservations + pendingMaintenance + pendingPayments;
+    // A failed stream must not look like "zero pending work". Show an alert
+    // badge until the owner can retry from the Manage screen.
+    final countsFailed =
+        roomsProvider.errorMessage != null ||
+        reservationsProvider.errorMessage != null ||
+        maintenanceProvider.errorMessage != null ||
+        paymentsProvider.errorMessage != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -212,15 +217,15 @@ class _OwnerShellState extends State<OwnerShell> {
             label: 'Finance',
           ),
           NavigationDestination(
-            icon: Badge.count(
+            icon: _ManageIcon(
+              failed: countsFailed,
               count: pending,
-              isLabelVisible: pending > 0,
-              child: const Icon(Icons.inbox_outlined),
+              selected: false,
             ),
-            selectedIcon: Badge.count(
+            selectedIcon: _ManageIcon(
+              failed: countsFailed,
               count: pending,
-              isLabelVisible: pending > 0,
-              child: const Icon(Icons.inbox_rounded),
+              selected: true,
             ),
             label: 'Manage',
           ),
@@ -231,6 +236,38 @@ class _OwnerShellState extends State<OwnerShell> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ManageIcon extends StatelessWidget {
+  const _ManageIcon({
+    required this.failed,
+    required this.count,
+    required this.selected,
+  });
+
+  final bool failed;
+  final int count;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(selected ? Icons.inbox_rounded : Icons.inbox_outlined);
+    final badgeKey = Key(
+      selected ? 'manage-badge-total-selected' : 'manage-badge-total',
+    );
+    if (failed) {
+      return Tooltip(
+        message: 'Some request counts could not be loaded',
+        child: Badge(key: badgeKey, label: const Text('!'), child: icon),
+      );
+    }
+    return Badge.count(
+      key: badgeKey,
+      count: count,
+      isLabelVisible: count > 0,
+      child: icon,
     );
   }
 }

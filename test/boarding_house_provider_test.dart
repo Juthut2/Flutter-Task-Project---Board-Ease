@@ -113,6 +113,38 @@ void main() {
     expect(provider.needsSetup, isTrue);
   });
 
+  test(
+    'incomplete onboarding prefers the auto-ID house over the legacy doc',
+    () async {
+      final legacy = house.copyWith(
+        id: 'owner-1',
+        name: '',
+        setupComplete: false,
+        migratedToHouseId: 'house-1',
+      );
+      final active = house.copyWith(
+        id: 'house-1',
+        name: '',
+        setupComplete: false,
+      );
+      final service = _FakeBoardingHouseService(
+        stream: Stream<List<BoardingHouse>>.value(<BoardingHouse>[
+          legacy,
+          active,
+        ]),
+      );
+      final provider = BoardingHouseProvider(service: service);
+      addTearDown(provider.dispose);
+
+      provider.watchOwner('owner-1');
+      await pumpEventQueue();
+
+      expect(provider.house?.id, 'house-1');
+      expect(provider.selectedHouseId, 'house-1');
+      expect(provider.needsSetup, isTrue);
+    },
+  );
+
   test('syncWithUser follows owners and clears state for tenants', () async {
     final service = _FakeBoardingHouseService(
       stream: Stream<List<BoardingHouse>>.value(<BoardingHouse>[house]),

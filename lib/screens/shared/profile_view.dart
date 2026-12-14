@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants.dart';
 import '../../core/helpers.dart';
+import '../../core/theme_preferences.dart';
 import '../../core/validators.dart';
 import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
@@ -318,6 +319,67 @@ class _ProfileViewState extends State<ProfileView> {
             ),
           ),
         const SizedBox(height: 16),
+        Consumer<ThemePreferences>(
+          builder: (context, themePreferences, _) => Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Appearance',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'System follows your device setting.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // A Wrap keeps the three choices usable on narrow phones and
+                  // at large text sizes, unlike a fixed-width segmented button.
+                  Wrap(
+                    key: const Key('appearance-theme-selector'),
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      _ThemeChoice(
+                        key: const Key('appearance-theme-system'),
+                        mode: ThemeMode.system,
+                        label: 'System',
+                        icon: Icons.brightness_auto_outlined,
+                        selected:
+                            themePreferences.themeMode == ThemeMode.system,
+                        onSelected: themePreferences.setThemeMode,
+                      ),
+                      _ThemeChoice(
+                        key: const Key('appearance-theme-light'),
+                        mode: ThemeMode.light,
+                        label: 'Light',
+                        icon: Icons.light_mode_outlined,
+                        selected: themePreferences.themeMode == ThemeMode.light,
+                        onSelected: themePreferences.setThemeMode,
+                      ),
+                      _ThemeChoice(
+                        key: const Key('appearance-theme-dark'),
+                        mode: ThemeMode.dark,
+                        label: 'Dark',
+                        icon: Icons.dark_mode_outlined,
+                        selected: themePreferences.themeMode == ThemeMode.dark,
+                        onSelected: themePreferences.setThemeMode,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         if (user.isOwner) const OwnerHouseCard(),
         const SizedBox(height: 24),
         OutlinedButton.icon(
@@ -443,6 +505,39 @@ class _EditForm extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ThemeChoice extends StatelessWidget {
+  const _ThemeChoice({
+    super.key,
+    required this.mode,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final ThemeMode mode;
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final ValueChanged<ThemeMode> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ChoiceChip(
+      selected: selected,
+      onSelected: (_) => onSelected(mode),
+      showCheckmark: false,
+      avatar: Icon(icon, size: 18),
+      label: Text(label),
+      selectedColor: scheme.secondaryContainer,
+      side: BorderSide(
+        color: selected ? scheme.secondary : scheme.outlineVariant,
       ),
     );
   }

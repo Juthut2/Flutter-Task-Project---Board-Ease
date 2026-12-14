@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/boarding_house_provider.dart';
+import '../admin/admin_shell.dart';
 import '../owner/owner_house_form_screen.dart';
 import '../owner/owner_shell.dart';
 import '../tenant/tenant_shell.dart';
@@ -28,6 +29,7 @@ class AuthGate extends StatelessWidget {
       case AuthStatus.authenticated:
         final user = auth.user;
         if (user == null) return const LoginScreen();
+        if (user.isAdmin) return const AdminShell();
         return user.isOwner
             ? _OwnerGate(ownerId: user.uid)
             : const TenantShell();
@@ -58,7 +60,7 @@ class _OwnerGate extends StatelessWidget {
     if (!housesList.any((house) => house.setupComplete)) {
       return OwnerHouseFormScreen(
         ownerId: ownerId,
-        house: housesList.first,
+        house: houses.house,
         isOnboarding: true,
       );
     }

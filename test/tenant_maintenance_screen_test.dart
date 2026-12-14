@@ -32,6 +32,13 @@ class _FakeRoomService implements RoomService {
   Stream<List<Room>> watchAllRooms() => const Stream<List<Room>>.empty();
 
   @override
+  Stream<List<Room>> watchAvailableRooms() => const Stream<List<Room>>.empty();
+
+  @override
+  Stream<List<Room>> watchTenantRooms(String tenantId) =>
+      const Stream<List<Room>>.empty();
+
+  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
 }

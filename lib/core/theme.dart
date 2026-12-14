@@ -5,8 +5,9 @@ class AppTheme {
   const AppTheme._();
 
   static const Color _seed = Color(0xFF0E7C66);
+  static const Color _secondarySeed = Color(0xFFE0A33A);
   static const Color _lightBackground = Color(0xFFF5F8F7);
-  static const Color _darkBackground = Color(0xFF0D1412);
+  static const Color _darkBackground = Color(0xFF101816);
 
   static ThemeData get light => _build(Brightness.light);
 
@@ -15,6 +16,9 @@ class AppTheme {
   static ThemeData _build(Brightness brightness) {
     final scheme = ColorScheme.fromSeed(
       seedColor: _seed,
+      secondary: _secondarySeed,
+      // The warm accent is light in both themes, so it always needs dark text.
+      onSecondary: const Color(0xFF3B2A00),
       brightness: brightness,
     );
     final isDark = brightness == Brightness.dark;

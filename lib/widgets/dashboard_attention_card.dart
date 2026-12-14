@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_status_colors.dart';
+
 /// Dashboard card summarizing pending requests and overdue tenants.
 class DashboardAttentionCard extends StatelessWidget {
   const DashboardAttentionCard({
@@ -32,7 +34,7 @@ class DashboardAttentionCard extends StatelessWidget {
                   hasWork
                       ? Icons.notifications_active_outlined
                       : Icons.task_alt_rounded,
-                  color: hasWork ? const Color(0xFFB26A00) : scheme.primary,
+                  color: hasWork ? AppStatusColors.pending : scheme.primary,
                 ),
                 const SizedBox(width: 10),
                 Expanded(

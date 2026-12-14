@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/helpers.dart';
+import '../../core/review_eligibility.dart';
 import '../../core/tenant_rental.dart';
 import '../../models/reservation.dart';
+import '../../models/review.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/reviews_provider.dart';
 import '../../providers/tenant_houses_provider.dart';
 import '../../providers/tenant_payments_provider.dart';
 import '../../providers/tenant_reservations_provider.dart';
@@ -16,6 +19,7 @@ import '../../widgets/loading_view.dart';
 import '../../widgets/rental_summary_card.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/tenant_reservation_card.dart';
+import 'review_form_screen.dart';
 import 'submit_payment_screen.dart';
 import 'tenant_room_detail_screen.dart';
 
@@ -84,6 +88,8 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
         builder: (_) => SubmitPaymentScreen(
           rental: rental,
           house: context.read<TenantHousesProvider>().houseForRoom(rental.room),
+          payments: context.read<TenantPaymentsProvider>().payments,
+          allowMoveIn: true,
         ),
       ),
     );
@@ -97,27 +103,56 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
     );
   }
 
+  Future<void> _review(
+    TenantRental rental, {
+    required ReviewTarget target,
+    required String reservationId,
+    required String houseName,
+    Review? existing,
+  }) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ReviewFormScreen(
+          targetType: target,
+          houseId: rental.room.effectiveHouseId,
+          roomId: target == ReviewTarget.room ? rental.room.id : null,
+          ownerId: rental.room.ownerId,
+          reservationId: reservationId,
+          title: target == ReviewTarget.room
+              ? (rental.room.name.isEmpty ? 'Room' : rental.room.name)
+              : houseName,
+          subtitle: target == ReviewTarget.room ? houseName : null,
+          existing: existing,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final roomsProvider = context.watch<TenantRoomsProvider>();
     final reservationsProvider = context.watch<TenantReservationsProvider>();
     final paymentsProvider = context.watch<TenantPaymentsProvider>();
     final housesProvider = context.watch<TenantHousesProvider>();
+    final reviewsProvider = context.watch<ReviewsProvider>();
     final user = context.watch<AuthProvider>().user;
     final rooms = roomsProvider.rooms;
     final reservations = reservationsProvider.reservations;
 
-    final rental = user == null
-        ? null
-        : TenantRentalSummary.active(
+    final rentals = user == null
+        ? const <TenantRental>[]
+        : TenantRentalSummary.activeAll(
             tenantId: user.uid,
             reservations: reservations,
             rooms: rooms,
             payments: paymentsProvider.payments,
           );
 
+    final activeReservationIds = rentals
+        .map((item) => item.reservation.id)
+        .toSet();
     final requests = reservationsProvider.activeRequests
-        .where((item) => item.id != rental?.reservation.id)
+        .where((item) => !activeReservationIds.contains(item.id))
         .toList();
     final history = reservations
         .where(
@@ -141,6 +176,64 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
       return const LoadingView(message: 'Loading your rental...');
     }
 
+    Widget rentalCard(TenantRental item) {
+      final houseName =
+          housesProvider.houseForRoom(item.room)?.name ?? 'Boarding house';
+      final roomReview = user == null
+          ? null
+          : reviewsProvider.reviewByTenant(
+              tenantId: user.uid,
+              targetType: ReviewTarget.room,
+              houseId: item.room.effectiveHouseId,
+              roomId: item.room.id,
+            );
+      final houseReview = user == null
+          ? null
+          : reviewsProvider.reviewByTenant(
+              tenantId: user.uid,
+              targetType: ReviewTarget.house,
+              houseId: item.room.effectiveHouseId,
+            );
+      final roomReservation = user == null
+          ? null
+          : ReviewEligibility.approvedReservationForRoom(
+              tenantId: user.uid,
+              roomId: item.room.id,
+              reservations: reservations,
+            );
+      final houseReservation = user == null
+          ? null
+          : ReviewEligibility.approvedReservationForHouse(
+              tenantId: user.uid,
+              houseId: item.room.effectiveHouseId,
+              reservations: reservations,
+            );
+      return RentalSummaryCard(
+        rental: item,
+        houseName: houseName,
+        onSubmitPayment: () => _submitPayment(item),
+        onViewRoom: () => _openRoom(item.room.id),
+        onReviewRoom: roomReservation == null
+            ? null
+            : () => _review(
+                item,
+                target: ReviewTarget.room,
+                reservationId: roomReservation.id,
+                houseName: houseName,
+                existing: roomReview,
+              ),
+        onReviewHouse: houseReservation == null
+            ? null
+            : () => _review(
+                item,
+                target: ReviewTarget.house,
+                reservationId: houseReservation.id,
+                houseName: houseName,
+                existing: houseReview,
+              ),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: () async {
         roomsProvider.retry();
@@ -161,14 +254,11 @@ class _MyRentalScreenState extends State<MyRentalScreen> {
                 paymentsProvider.retry();
               },
             ),
-          if (rental != null) ...[
-            RentalSummaryCard(
-              rental: rental,
-              houseName: housesProvider.houseForRoom(rental.room)?.name,
-              onSubmitPayment: () => _submitPayment(rental),
-              onViewRoom: () => _openRoom(rental.room.id),
-            ),
-            const SizedBox(height: 12),
+          if (rentals.isNotEmpty) ...[
+            for (final item in rentals) ...<Widget>[
+              rentalCard(item),
+              const SizedBox(height: 12),
+            ],
             OutlinedButton.icon(
               onPressed: widget.onOpenPayments,
               icon: const Icon(Icons.receipt_long_outlined),

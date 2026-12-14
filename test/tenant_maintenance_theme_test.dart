@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rosalada_project_board_ease/core/theme.dart';
+import 'package:rosalada_project_board_ease/core/theme_preferences.dart';
 import 'package:rosalada_project_board_ease/models/app_user.dart';
 import 'package:rosalada_project_board_ease/models/boarding_house.dart';
 import 'package:rosalada_project_board_ease/models/maintenance_request.dart';
@@ -9,6 +10,7 @@ import 'package:rosalada_project_board_ease/models/payment.dart';
 import 'package:rosalada_project_board_ease/models/reservation.dart';
 import 'package:rosalada_project_board_ease/models/room.dart';
 import 'package:rosalada_project_board_ease/providers/auth_provider.dart';
+import 'package:rosalada_project_board_ease/providers/reviews_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_houses_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_maintenance_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_payments_provider.dart';
@@ -40,6 +42,17 @@ class _FakeRoomService implements RoomService {
 
   @override
   Stream<List<Room>> watchAllRooms() => Stream<List<Room>>.value(rooms);
+
+  @override
+  Stream<List<Room>> watchAvailableRooms() => Stream<List<Room>>.value(
+    rooms.where((room) => room.isAvailable).toList(),
+  );
+
+  @override
+  Stream<List<Room>> watchTenantRooms(String tenantId) =>
+      Stream<List<Room>>.value(
+        rooms.where((room) => room.tenantId == tenantId).toList(),
+      );
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -135,7 +148,13 @@ void main() {
   }) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<ThemePreferences>(
+          create: (_) => ThemePreferences(),
+        ),
         ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(tenant)),
+        ChangeNotifierProvider<ReviewsProvider>(
+          create: (_) => ReviewsProvider(),
+        ),
         ChangeNotifierProvider<TenantRoomsProvider>(
           create: (_) => TenantRoomsProvider(service: _FakeRoomService([room])),
         ),

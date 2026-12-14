@@ -166,8 +166,18 @@ class BoardingHouseProvider extends ChangeNotifier {
     final stillThere = _houses.any((item) => item.id == _selectedHouseId);
     if (stillThere) return;
     final complete = _houses.where((item) => item.setupComplete).toList();
-    _selectedHouseId = complete.isNotEmpty
-        ? complete.first.id
+    if (complete.isNotEmpty) {
+      _selectedHouseId = complete.first.id;
+      return;
+    }
+    // A migrated owner can briefly see both the archived legacy owner-UID
+    // document and its auto-ID replacement. Never default onboarding to the
+    // legacy document when the replacement is available.
+    final currentShape = _houses
+        .where((item) => item.id != item.ownerId && !item.archived)
+        .toList();
+    _selectedHouseId = currentShape.isNotEmpty
+        ? currentShape.first.id
         : _houses.first.id;
   }
 

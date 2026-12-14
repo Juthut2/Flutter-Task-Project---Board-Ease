@@ -69,6 +69,7 @@ class _OwnerHouseFormScreenState extends State<OwnerHouseFormScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_address.isComplete) {
@@ -95,6 +96,8 @@ class _OwnerHouseFormScreenState extends State<OwnerHouseFormScreen> {
       isActive: existing?.isActive ?? true,
       // Round-trip server-written migration metadata. The rules require it to
       // stay unchanged when an owner edits a migrated house.
+      archived: existing?.archived ?? false,
+      migratedToHouseId: existing?.migratedToHouseId,
       migration: existing?.migration,
       migrationVersion: existing?.migrationVersion,
       needsReview: existing?.needsReview,
@@ -111,6 +114,11 @@ class _OwnerHouseFormScreenState extends State<OwnerHouseFormScreen> {
       if (!mounted) return;
       if (widget.isOnboarding) {
         AppHelpers.showSnackBar(context, 'Boarding house saved.');
+        // Onboarding can be the AuthGate's home route or a form pushed over
+        // the dashboard. Unwind to the root either way: the AuthGate rebuilds
+        // from the completed provider state, and a pushed form cannot stay on
+        // screen after a successful save.
+        Navigator.of(context).popUntil((route) => route.isFirst);
         return;
       }
       await SuccessDialog.show(
@@ -145,7 +153,7 @@ class _OwnerHouseFormScreenState extends State<OwnerHouseFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.isOnboarding ? 'Set up your boarding house' : 'Boarding house',
+          widget.isOnboarding ? 'Set up your house' : 'Boarding house',
         ),
         actions: <Widget>[
           if (widget.isOnboarding)

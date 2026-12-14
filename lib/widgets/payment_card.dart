@@ -127,12 +127,30 @@ class PaymentCard extends StatelessWidget {
                         ),
                       ),
                     ],
+                    if (payment.isMoveIn && payment.hasRentSplit) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Advance rent '
+                        '${AppHelpers.formatCurrency(payment.effectiveRentAmount)}'
+                        ' + deposit '
+                        '${AppHelpers.formatCurrency(payment.effectiveDepositAmount)}',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     if (payment.status == PaymentStatus.rejected) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Rejected. Submit a new payment.',
+                        'Rejected: ${payment.rejectionMessage}',
                         style: textTheme.bodySmall?.copyWith(
                           color: scheme.error,
+                        ),
+                      ),
+                      Text(
+                        'You can correct and resubmit this payment.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],

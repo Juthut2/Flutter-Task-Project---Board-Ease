@@ -37,6 +37,12 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
   String? _provinceCode;
   String? _cityCode;
   String? _barangayCode;
+  // The stored names are kept separately from the option lists. A migrated
+  // house can have an address that the PSGC lookup has not resolved yet (or
+  // cannot resolve offline), and editing the street must not wipe it.
+  late String _provinceName;
+  late String _cityName;
+  late String _barangayName;
   bool _loadingProvinces = true;
   bool _loadingCities = false;
   bool _loadingBarangays = false;
@@ -47,6 +53,9 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
   @override
   void initState() {
     super.initState();
+    _provinceName = widget.initialProvince;
+    _cityName = widget.initialCity;
+    _barangayName = widget.initialBarangay;
     _streetController.text = widget.initialStreet;
     _loadProvinces(showLoading: false);
   }
@@ -69,10 +78,11 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     try {
       final provinces = await _service.fetchProvinces();
       if (!mounted) return;
-      final match = PsgcOption.matchByName(provinces, widget.initialProvince);
+      final match = PsgcOption.matchByName(provinces, _provinceName);
       setState(() {
         _provinces = provinces;
         _provinceCode = match?.code;
+        if (match != null) _provinceName = match.name;
         _cities = const <PsgcOption>[];
         _cityCode = null;
         _barangays = const <PsgcOption>[];
@@ -83,11 +93,7 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
       });
       _emit();
       if (match != null) {
-        await _loadCities(
-          match.code,
-          initialCity: widget.initialCity,
-          initialBarangay: widget.initialBarangay,
-        );
+        await _loadCities(match.code);
       }
     } on PsgcFailure catch (error) {
       if (!mounted) return;
@@ -98,11 +104,7 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     }
   }
 
-  Future<void> _loadCities(
-    String provinceCode, {
-    String initialCity = '',
-    String initialBarangay = '',
-  }) async {
+  Future<void> _loadCities(String provinceCode) async {
     final request = ++_cityRequest;
     _barangayRequest++;
     setState(() {
@@ -117,15 +119,16 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     try {
       final cities = await _service.fetchCities(provinceCode);
       if (!mounted || request != _cityRequest) return;
-      final match = PsgcOption.matchByName(cities, initialCity);
+      final match = PsgcOption.matchByName(cities, _cityName);
       setState(() {
         _cities = cities;
         _cityCode = match?.code;
+        if (match != null) _cityName = match.name;
         _loadingCities = false;
       });
       _emit();
       if (match != null) {
-        await _loadBarangays(match.code, initialName: initialBarangay);
+        await _loadBarangays(match.code);
       }
     } on PsgcFailure catch (error) {
       if (!mounted || request != _cityRequest) return;
@@ -136,10 +139,7 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     }
   }
 
-  Future<void> _loadBarangays(
-    String cityCode, {
-    String initialName = '',
-  }) async {
+  Future<void> _loadBarangays(String cityCode) async {
     final request = ++_barangayRequest;
     setState(() {
       _loadingBarangays = true;
@@ -151,10 +151,11 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     try {
       final barangays = await _service.fetchBarangays(cityCode);
       if (!mounted || request != _barangayRequest) return;
-      final match = PsgcOption.matchByName(barangays, initialName);
+      final match = PsgcOption.matchByName(barangays, _barangayName);
       setState(() {
         _barangays = barangays;
         _barangayCode = match?.code;
+        if (match != null) _barangayName = match.name;
         _loadingBarangays = false;
       });
       _emit();
@@ -172,10 +173,13 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     _barangayRequest++;
     setState(() {
       _provinceCode = code;
+      _provinceName = PsgcOption.nameFor(_provinces, code);
       _cities = const <PsgcOption>[];
       _cityCode = null;
+      _cityName = '';
       _barangays = const <PsgcOption>[];
       _barangayCode = null;
+      _barangayName = '';
       _loadingCities = false;
       _loadingBarangays = false;
     });
@@ -187,8 +191,10 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     _barangayRequest++;
     setState(() {
       _cityCode = code;
+      _cityName = PsgcOption.nameFor(_cities, code);
       _barangays = const <PsgcOption>[];
       _barangayCode = null;
+      _barangayName = '';
       _loadingBarangays = false;
     });
     _emit();
@@ -196,7 +202,10 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
   }
 
   void _onBarangayChanged(String? code) {
-    setState(() => _barangayCode = code);
+    setState(() {
+      _barangayCode = code;
+      _barangayName = PsgcOption.nameFor(_barangays, code);
+    });
     _emit();
   }
 
@@ -216,9 +225,9 @@ class _PsgcAddressFieldsState extends State<PsgcAddressFields> {
     if (!mounted) return;
     widget.onChanged(
       AddressSelection(
-        province: PsgcOption.nameFor(_provinces, _provinceCode),
-        city: PsgcOption.nameFor(_cities, _cityCode),
-        barangay: PsgcOption.nameFor(_barangays, _barangayCode),
+        province: _provinceName,
+        city: _cityName,
+        barangay: _barangayName,
         street: _streetController.text,
       ),
     );

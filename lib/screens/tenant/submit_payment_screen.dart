@@ -14,10 +14,18 @@ import '../../widgets/success_dialog.dart';
 
 /// Form for submitting a proof of payment for owner verification.
 class SubmitPaymentScreen extends StatefulWidget {
-  const SubmitPaymentScreen({super.key, required this.rental, this.house});
+  const SubmitPaymentScreen({
+    super.key,
+    required this.rental,
+    this.house,
+    this.payments = const <Payment>[],
+    this.allowMoveIn = false,
+  });
 
   final TenantRental rental;
   final BoardingHouse? house;
+  final List<Payment> payments;
+  final bool allowMoveIn;
 
   @override
   State<SubmitPaymentScreen> createState() => _SubmitPaymentScreenState();
@@ -26,7 +34,7 @@ class SubmitPaymentScreen extends StatefulWidget {
 class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
-  late final List<String> _months;
+  late List<String> _months;
   late final List<PaymentMethod> _methods;
   late String _month;
   late PaymentMethod _method;
@@ -34,19 +42,25 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
   String? _proofUrl;
   bool _busy = false;
 
-  double get _moveInCost {
-    final rules = widget.house?.rules ?? const HouseRules();
-    return rules.moveInCost(widget.rental.room.monthlyRate);
-  }
+  HouseRules get _rules => widget.house?.rules ?? const HouseRules();
+
+  double get _moveInRent =>
+      _rules.advanceMonths * widget.rental.room.monthlyRate;
+
+  double get _moveInDeposit =>
+      _rules.depositMonths * widget.rental.room.monthlyRate;
+
+  double get _moveInCost => _moveInRent + _moveInDeposit;
+
+  String get _moveInMonth => _monthKey(widget.rental.reservation.moveInDate);
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _months = <String>[
-      for (var offset = 0; offset < 3; offset++)
-        AppHelpers.monthKey(DateTime(now.year, now.month + offset)),
-    ];
+    _months = TenantRentalSummary.payableMonths(
+      rental: widget.rental,
+      payments: widget.payments,
+    );
     _month = _months.contains(widget.rental.dueMonth)
         ? widget.rental.dueMonth
         : _months.first;
@@ -64,6 +78,9 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
     );
   }
 
+  static String _monthKey(DateTime date) =>
+      AppHelpers.monthKey(DateTime(date.year, date.month, 1));
+
   @override
   void dispose() {
     _amountController.dispose();
@@ -74,6 +91,13 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
     if (value == null || value == _paymentType) return;
     setState(() {
       _paymentType = value;
+      _months = value == PaymentType.moveIn
+          ? <String>[_moveInMonth]
+          : TenantRentalSummary.payableMonths(
+              rental: widget.rental,
+              payments: widget.payments,
+            );
+      _month = _months.contains(_month) ? _month : _months.first;
       _amountController.text =
           (value == PaymentType.moveIn
                   ? _moveInCost
@@ -135,6 +159,16 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
         paymentType: _paymentType,
         method: method,
         proofUrl: method.requiresProof ? proofUrl : null,
+        rentAmount: _paymentType == PaymentType.moveIn ? _moveInRent : null,
+        depositAmount: _paymentType == PaymentType.moveIn
+            ? _moveInDeposit
+            : null,
+        rentMonths: _paymentType == PaymentType.moveIn
+            ? _rules.advanceMonths
+            : 0,
+        reservationId: _paymentType == PaymentType.moveIn
+            ? widget.rental.reservation.id
+            : null,
       );
       if (!mounted) return;
       await SuccessDialog.show(
@@ -238,14 +272,17 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                 labelText: 'Payment type',
                 prefixIcon: Icon(Icons.category_outlined),
               ),
-              items: PaymentType.values
-                  .map(
-                    (type) => DropdownMenuItem<PaymentType>(
-                      value: type,
-                      child: Text(type.label),
-                    ),
-                  )
-                  .toList(),
+              items:
+                  (widget.allowMoveIn && widget.rental.canPayMoveIn
+                          ? PaymentType.values
+                          : const <PaymentType>[PaymentType.monthly])
+                      .map(
+                        (type) => DropdownMenuItem<PaymentType>(
+                          value: type,
+                          child: Text(type.label),
+                        ),
+                      )
+                      .toList(),
               onChanged: _busy ? null : _changePaymentType,
             ),
             if (_paymentType == PaymentType.moveIn) ...[
@@ -254,12 +291,30 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                 color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: Text(
-                    'Move-in payment covers advance rent and deposit. '
-                    'It is separate from your monthly rent records.',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Move-in payment is paid once during your rental '
+                        'request. It is separate from monthly rent records.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Advance rent: '
+                        '${AppHelpers.formatCurrency(_moveInRent)} '
+                        '(${_rules.advanceMonths} '
+                        '${_rules.advanceMonths == 1 ? 'month' : 'months'})\n'
+                        'Deposit: ${AppHelpers.formatCurrency(_moveInDeposit)} '
+                        '(${_rules.depositMonths} '
+                        '${_rules.depositMonths == 1 ? 'month' : 'months'})',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

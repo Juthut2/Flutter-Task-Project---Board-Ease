@@ -6,7 +6,9 @@ import 'package:rosalada_project_board_ease/models/app_user.dart';
 import 'package:rosalada_project_board_ease/models/boarding_house.dart';
 import 'package:rosalada_project_board_ease/models/room.dart';
 import 'package:rosalada_project_board_ease/providers/auth_provider.dart';
+import 'package:rosalada_project_board_ease/providers/reviews_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_houses_provider.dart';
+import 'package:rosalada_project_board_ease/providers/tenant_reservations_provider.dart';
 import 'package:rosalada_project_board_ease/providers/tenant_rooms_provider.dart';
 import 'package:rosalada_project_board_ease/screens/tenant/browse_houses_screen.dart';
 import 'package:rosalada_project_board_ease/services/boarding_house_service.dart';
@@ -99,6 +101,12 @@ void main() {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(tenant)),
+        ChangeNotifierProvider<ReviewsProvider>(
+          create: (_) => ReviewsProvider(),
+        ),
+        ChangeNotifierProvider<TenantReservationsProvider>(
+          create: (_) => TenantReservationsProvider(),
+        ),
         ChangeNotifierProvider<TenantHousesProvider>(
           create: (_) =>
               TenantHousesProvider(service: _FakeHouseService([house]))

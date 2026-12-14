@@ -154,6 +154,27 @@ class OwnerPaymentCard extends StatelessWidget {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
+                      if (payment.isMoveIn && payment.hasRentSplit) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Advance rent '
+                          '${AppHelpers.formatCurrency(payment.effectiveRentAmount)}'
+                          ' + deposit '
+                          '${AppHelpers.formatCurrency(payment.effectiveDepositAmount)}',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      if (payment.status == PaymentStatus.rejected) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Rejected: ${payment.rejectionMessage}',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.error,
+                          ),
+                        ),
+                      ],
                       if (payment.verifiedAt != null) ...[
                         const SizedBox(height: 2),
                         Text(

@@ -2,17 +2,24 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/review_eligibility.dart';
 import '../../core/helpers.dart';
 import '../../models/boarding_house.dart';
+import '../../models/review.dart';
 import '../../models/room.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/reviews_provider.dart';
 import '../../providers/tenant_houses_provider.dart';
+import '../../providers/tenant_reservations_provider.dart';
 import '../../providers/tenant_rooms_provider.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/house_policy_card.dart';
 import '../../widgets/loading_view.dart';
+import '../../widgets/review_section.dart';
 import '../../widgets/room_card.dart';
 import '../../widgets/section_header.dart';
+import 'review_form_screen.dart';
 import 'tenant_room_detail_screen.dart';
 
 /// Public boarding house details and the available rooms inside that house.
@@ -21,10 +28,34 @@ class TenantHouseDetailScreen extends StatelessWidget {
 
   final String houseId;
 
+  Future<void> _openReview(
+    BuildContext context, {
+    required BoardingHouse house,
+    required String reservationId,
+    Review? existing,
+  }) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ReviewFormScreen(
+          targetType: ReviewTarget.house,
+          houseId: house.id,
+          ownerId: house.ownerId,
+          reservationId: reservationId,
+          title: house.name.isEmpty ? 'Boarding house' : house.name,
+          subtitle: house.fullAddress,
+          existing: existing,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final housesProvider = context.watch<TenantHousesProvider>();
     final roomsProvider = context.watch<TenantRoomsProvider>();
+    final reservationsProvider = context.watch<TenantReservationsProvider>();
+    final reviewsProvider = context.watch<ReviewsProvider>();
+    final user = context.watch<AuthProvider>().user;
     final house = housesProvider.houseById(houseId);
     if (house == null) {
       final error = housesProvider.errorMessage ?? roomsProvider.errorMessage;
@@ -51,6 +82,22 @@ class TenantHouseDetailScreen extends StatelessWidget {
     final rooms = roomsProvider.availableRooms
         .where((room) => room.effectiveHouseId == house.id)
         .toList();
+    final houseReviews = reviewsProvider.forHouse(house.id);
+    final houseSummary = reviewsProvider.houseSummary(house.id);
+    final existingReview = user == null
+        ? null
+        : reviewsProvider.reviewByTenant(
+            tenantId: user.uid,
+            targetType: ReviewTarget.house,
+            houseId: house.id,
+          );
+    final approvedReservation = user == null
+        ? null
+        : ReviewEligibility.approvedReservationForHouse(
+            tenantId: user.uid,
+            houseId: house.id,
+            reservations: reservationsProvider.reservations,
+          );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Boarding house')),
@@ -112,6 +159,40 @@ class TenantHouseDetailScreen extends StatelessWidget {
             HousePolicyCard(rules: house.rules),
             const SizedBox(height: 10),
             _MoveInNote(house: house, rooms: rooms),
+            const SizedBox(height: 22),
+            SectionHeader(
+              title: 'Tenant reviews',
+              subtitle: houseSummary.hasReviews
+                  ? '${houseSummary.count} '
+                        '${houseSummary.count == 1 ? 'tenant review' : 'tenant reviews'}'
+                  : 'Only tenants who rented here can leave a review',
+            ),
+            const SizedBox(height: 10),
+            RatingSummaryView(summary: houseSummary),
+            if (approvedReservation != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _openReview(
+                  context,
+                  house: house,
+                  reservationId: approvedReservation.id,
+                  existing: existingReview,
+                ),
+                icon: const Icon(Icons.rate_review_outlined),
+                label: Text(
+                  existingReview == null
+                      ? 'Rate this boarding house'
+                      : 'Update your review',
+                ),
+              ),
+            ],
+            if (houseReviews.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final review in houseReviews) ...<Widget>[
+                ReviewTile(review: review),
+                const SizedBox(height: 8),
+              ],
+            ],
             const SizedBox(height: 22),
             SectionHeader(
               title: 'Available rooms',

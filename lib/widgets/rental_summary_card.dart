@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_status_colors.dart';
 import '../core/helpers.dart';
 import '../core/tenant_rental.dart';
 import 'responsive_action_row.dart';
@@ -13,12 +14,16 @@ class RentalSummaryCard extends StatelessWidget {
     this.houseName,
     required this.onSubmitPayment,
     required this.onViewRoom,
+    this.onReviewRoom,
+    this.onReviewHouse,
   });
 
   final TenantRental rental;
   final String? houseName;
   final VoidCallback onSubmitPayment;
   final VoidCallback onViewRoom;
+  final VoidCallback? onReviewRoom;
+  final VoidCallback? onReviewHouse;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +114,7 @@ class RentalSummaryCard extends StatelessWidget {
                     rental.isPaid
                         ? 'Pay next month'
                         : rental.hasPendingPayment
-                        ? (rental.pendingPayment?.isCash ?? false
+                        ? (rental.pendingForDisplay?.isCash ?? false
                               ? 'Awaiting cash'
                               : 'Awaiting review')
                         : 'Submit payment',
@@ -117,6 +122,27 @@ class RentalSummaryCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (onReviewRoom != null || onReviewHouse != null) ...[
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: <Widget>[
+                  if (onReviewRoom != null)
+                    TextButton.icon(
+                      onPressed: onReviewRoom,
+                      icon: const Icon(Icons.rate_review_outlined, size: 18),
+                      label: const Text('Rate room'),
+                    ),
+                  if (onReviewHouse != null)
+                    TextButton.icon(
+                      onPressed: onReviewHouse,
+                      icon: const Icon(Icons.apartment_outlined, size: 18),
+                      label: const Text('Rate house'),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -134,21 +160,21 @@ class _PaymentStateChip extends StatelessWidget {
     if (rental.isPaid) {
       return const StatusChip(
         label: 'Paid',
-        color: Color(0xFF137A5B),
+        color: AppStatusColors.verified,
         icon: Icons.verified_outlined,
       );
     }
     if (rental.hasPendingPayment) {
-      final cash = rental.pendingPayment?.isCash ?? false;
+      final cash = rental.pendingForDisplay?.isCash ?? false;
       return StatusChip(
         label: cash ? 'Cash pending' : 'Under review',
-        color: const Color(0xFFB26A00),
+        color: AppStatusColors.pending,
         icon: cash ? Icons.payments_outlined : Icons.hourglass_top_rounded,
       );
     }
     return const StatusChip(
       label: 'Due',
-      color: Color(0xFFB3261E),
+      color: AppStatusColors.overdue,
       icon: Icons.warning_amber_rounded,
     );
   }

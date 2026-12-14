@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'requests_hub_screen.dart';
+import 'owner_reviews_screen.dart';
 import 'tenants_screen.dart';
 
 /// Owner "Manage" tab: reservation/payment/maintenance queues plus tenants.
@@ -22,7 +23,7 @@ class OwnerManageScreenState extends State<OwnerManageScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -66,6 +67,7 @@ class OwnerManageScreenState extends State<OwnerManageScreen>
           tabs: const <Widget>[
             Tab(text: 'Requests'),
             Tab(text: 'Tenants'),
+            Tab(text: 'Reviews'),
           ],
         ),
         Expanded(
@@ -74,6 +76,7 @@ class OwnerManageScreenState extends State<OwnerManageScreen>
             children: <Widget>[
               RequestsHubScreen(key: _requestsKey),
               TenantsScreen(key: _tenantsKey),
+              const OwnerReviewsScreen(),
             ],
           ),
         ),

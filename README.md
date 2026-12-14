@@ -1,14 +1,14 @@
 # BoardEase
 
-BoardEase is a Flutter boarding-house management app for a single property
-owner and their tenants. The owner manages rooms, reservation requests,
-payments, tenants, and maintenance; tenants browse available rooms, reserve a
-room, submit proof of payment, and report repairs.
+BoardEase is a Flutter boarding-house management app for multiple Owners and
+Tenants. Each Owner can manage multiple boarding houses; Administrators have a
+separate read-only platform-monitoring dashboard.
 
 - **Platform:** Android first (minSdk 23), Material 3
 - **Backend:** Firebase Authentication + Cloud Firestore
 - **Images:** Cloudinary unsigned uploads
 - **Addresses:** PSGC API (Philippine Standard Geographic Code)
+- **Full system documentation:** [`docs/SYSTEM_DOCUMENTATION.md`](docs/SYSTEM_DOCUMENTATION.md)
 
 ---
 
@@ -28,10 +28,11 @@ room, submit proof of payment, and report repairs.
 - Tenant directory and tenant detail (rental, payments, requests)
 - Maintenance request triage with status updates
 - Account screen with sign-out
+- Multiple boarding houses with separate rooms, tenants, requests, and finance
 
 ### Tenant
 
-- Registration (tenant role only), email verification, password reset
+- Public registration, email verification, password reset
 - Continue with Google (new Google accounts are created as tenants)
 - Editable profile with gender, birthday, and a Cloudinary profile photo
 - Browse available rooms with search, price/amenity filters, and photo gallery
@@ -43,12 +44,20 @@ room, submit proof of payment, and report repairs.
 
 ### Cross-cutting
 
-- Role-based routing (`OwnerShell` / `TenantShell`) with route guards
+- Public Owner and Tenant registration; Admin accounts are provisioned
+  separately through Firebase Console or a trusted Admin SDK process
+- Role-based routing (`AdminShell`, `OwnerShell`, and `TenantShell`) using the
+  Firestore profile role
 - Live Firestore snapshots for rooms, reservations, payments, and maintenance
+- Multi-house ownership: one Owner may run many boarding houses, and every
+  room, reservation, payment, and maintenance document carries both `ownerId`
+  and `houseId`
+- System / Light / Dark appearance selection, persisted on the device with
+  secure storage; system mode follows the OS setting
 - 20-item "Load more" pagination on every long list
 - Cached network images (`cached_network_image`) with placeholders and error
   fallbacks
-- Lottie success animation for completed actions, with an icon fallback
+- Animated success dialog with an icon fallback and no extra animation package
 - Consistent loading, empty, and error states with retry actions
 - Friendly SnackBar errors; no passwords or tokens are logged
 - 15-minute inactivity sign-out
@@ -67,7 +76,7 @@ room, submit proof of payment, and report repairs.
 | Media | `image_picker`, `flutter_image_compress`, `cached_network_image` |
 | HTTP | `http` |
 | Secure storage | `flutter_secure_storage` |
-| Animation | `lottie` |
+| Charts | `fl_chart` |
 | Formatting | `intl` |
 
 ---
@@ -78,19 +87,25 @@ room, submit proof of payment, and report repairs.
 lib/
   app.dart                 App widget, providers, theme, routing
   main.dart                Firebase init and startup error fallback
-  core/                    Constants, theme, validators, helpers, stats
-  models/                  User, Room, Reservation, Payment, Maintenance
+  core/                    Constants, theme, status colors, theme preference,
+                           validators, helpers, stats, rental/review logic
+  models/                  User, boarding house, room, reservation, payment,
+                           maintenance, review, tenant snapshot
   providers/               Auth, session, rooms, reservations, payments,
-                           maintenance, tenants, tenant-scoped providers
-  services/                Firebase, Cloudinary, PSGC, session, lockout
+                           maintenance, tenants, admin, tenant-scoped providers
+  services/                Firebase, Cloudinary, PSGC, session, lockout, admin
   screens/
     auth/                  Splash, login, register, verification, reset
-    owner/                 Dashboard, rooms, requests, tenants, payments
-    tenant/                Browse, rental, payments, repairs
-    shared/                Account, role home
-  widgets/                 Shared cards, forms, states, dialogs
-assets/animations/         Lottie success animation
+    admin/                 Read-only platform overview, people, properties,
+                           payments, and reviews
+    owner/                 Dashboard, houses, rooms, requests, tenants, finance
+    tenant/                Browse, multi-room rental, payments, repairs, reviews
+    shared/                Account, profile, role home
+  widgets/                 Shared cards, forms, chart, states, dialogs
 firestore.rules            Deny-by-default security rules
+firestore.indexes.json     Owner/house composite indexes
+docs/                      Schema and whole-system documentation
+scripts/migration/         Phase 0 and Phase F.5 migration tooling
 test/                      Unit and widget tests
 ```
 
@@ -126,37 +141,51 @@ flutter pub get
    git-ignored and must never be committed.
 6. Generate `lib/firebase_options.dart` with the FlutterFire CLI. The file is
    committed for this project; **do not edit it by hand**.
-7. Deploy the security rules:
+7. Deploy the security rules and indexes:
 
    ```bash
-   firebase deploy --only firestore:rules
+   firebase deploy --only firestore:rules,firestore:indexes
    ```
 
-   Or paste `firestore.rules` into the Firebase console rules editor.
+   Or paste `firestore.rules` into the Firebase console rules editor and create
+   the composite indexes listed in `firestore.indexes.json`.
 
-### 3. Provision the owner account
+   The repository currently contains local rule and index changes newer than the
+   Phase F.5 deployment, including scoped room reads and the `rooms`
+   `(ownerId, houseId)` composite index. Deploy them before testing tenant
+   browsing against the live project.
 
-Tenant registration only creates tenant accounts. Create the owner manually:
+### 3. Owner and Admin accounts
 
-1. Add the owner in Firebase Authentication (email/password).
-2. Create a matching Firestore document:
+Owners and Tenants can register from the app. Owner registration does not need
+Admin approval. Public registration cannot create Admin accounts.
+
+Provision each Admin through Firebase Console or a trusted Admin SDK process:
+
+1. Create the Admin's Authentication account.
+2. Create the matching Firestore profile document:
 
    ```json
    {
-     "name": "Owner Name",
-     "email": "owner@example.com",
-     "phone": "09171234567",
-     "role": "owner",
+      "name": "Admin Name",
+      "email": "admin@example.com",
+      "phone": "09171234567",
+      "role": "admin",
      "createdAt": "<server timestamp>"
    }
    ```
 
    Path: `users/{uid}`.
 
-3. Verify the owner's email if verification is enforced by your auth settings.
+The profile UID must match the Authentication UID. Do not assign the Admin role
+through the client; Firestore rules prevent users from changing their own role.
 
-The client never writes `role = "owner"`; the rules only allow self-created
-documents with `role == "tenant"`.
+Admins sign in through the same email/password screen as everyone else. After
+authentication the app reads `users/{uid}.role` and routes an `admin` profile to
+`AdminShell`. No Admin password is stored in the repository or in Firestore.
+If the password is lost, reset it in Firebase Console → Authentication →
+select the account → **Reset password**. If the profile document is missing or
+its UID does not match, the account will not receive the Admin dashboard.
 
 ### 4. Cloudinary
 
@@ -181,10 +210,12 @@ is required for address selection.
 | Collection | Key fields |
 | --- | --- |
 | `users/{uid}` | `name`, `email`, `phone`, `role`, `createdAt`, optional `gender`, `birthday`, `photoUrl` |
-| `rooms/{id}` | `ownerId`, `name`, `description`, `monthlyRate`, `deposit`, `capacity`, `amenities`, `photos`, `status`, `tenantId`, PSGC address fields, `createdAt` |
-| `reservations/{id}` | `roomId`, `tenantId`, `moveInDate`, `status`, `createdAt` |
-| `payments/{id}` | `roomId`, `tenantId`, `amount`, `month` (`yyyy-MM`), `proofUrl`, `status`, `createdAt` |
-| `maintenance/{id}` | `roomId`, `tenantId`, `title`, `description`, `photoUrl`, `status`, `createdAt` |
+| `boardingHouses/{id}` | `ownerId`, `houseId`, address, house rules, active/setup/archive state |
+| `rooms/{id}` | `ownerId`, `houseId`, rent, capacity, payment methods, occupancy, address, photos |
+| `reservations/{id}` | `roomId`, `houseId`, `ownerId`, `tenantId`, `moveInDate`, `status`, `createdAt` |
+| `payments/{id}` | room/house/owner/tenant references, amount, rental month, type, move-in split, proof, status, review history |
+| `maintenance/{id}` | room/house/owner/tenant references, issue details, photo, status, `createdAt` |
+| `reviews/{id}` | deterministic tenant/house-or-room ID, reservation reference, stars, comment, timestamps |
 
 Status values:
 
@@ -194,9 +225,9 @@ Status values:
 - Maintenance: `pending`, `in_progress`, `resolved`
 
 The app uses client-side filtering for search and status tabs over live
-snapshots. Lists are paged in the UI in groups of 20 (`AppConstants.pageSize`)
-so aggregates such as monthly collections and overdue counts stay accurate.
-No composite Firestore indexes are currently required.
+snapshots. Lists are paged in the UI in groups of 20 (`AppConstants.pageSize`).
+`firestore.indexes.json` contains the owner/house composite indexes used for
+reservations, payments, maintenance, and owner room queries.
 
 ---
 
@@ -204,8 +235,12 @@ No composite Firestore indexes are currently required.
 
 `firestore.rules` is deny-by-default:
 
-- Signed-in users can read rooms; only the owning owner can create, update, or
-  delete them.
+- Admins can read platform monitoring collections but cannot write platform
+  records. Signed-in users can browse available houses and rooms; only the
+  owning Owner can manage them.
+- Occupied rooms embed a tenant snapshot. A room is readable only while it is
+  available, by the tenant currently assigned to it, by its owning Owner, or by
+  an Admin. Unrelated tenants cannot read another tenant's snapshot.
 - Tenants can create reservations only for available rooms and only for
   themselves.
 - Owners can approve or decline reservations only for their own rooms; the
@@ -213,9 +248,10 @@ No composite Firestore indexes are currently required.
 - Payments and maintenance requests can be created only by the tenant assigned
   to that room.
 - Owners can change only the `status` field on payments and maintenance.
-- Users can update only their own `name`, `email`, and `phone`; the role cannot
-  change client-side.
-- Account deletion and document deletion are denied.
+- Owner and Tenant self-registration is allowed; Admin creation is restricted
+  to trusted provisioning. Users cannot change their own roles.
+- Account deletion and most document deletions are denied; room deletion is
+  restricted to the owning Owner, and the UI prefers archiving.
 
 Other safeguards:
 
@@ -224,6 +260,50 @@ Other safeguards:
 - Inactivity sign-out after 15 minutes.
 - 30-second sign-in lockout after 5 failed attempts.
 - Uploaded proof and maintenance photos must be HTTPS Cloudinary URLs.
+
+---
+
+## Theme and appearance
+
+The app uses a Material 3 light and dark theme built from the BoardEase green
+seed with a warm amber secondary accent. Tenants and Owners can choose
+**System**, **Light**, or **Dark** on the Account → Appearance section. The
+choice is stored in `flutter_secure_storage` through `ThemePreferences`, is
+restored on launch, and defaults to `ThemeMode.system`. Status colors are
+centralized in `AppStatusColors` so chips stay legible in both themes:
+
+| Status | Color |
+| --- | --- |
+| Pending | Amber `#B26A00` |
+| Verified | Green `#137A5B` |
+| Rejected | Red `#B3261E` |
+| Overdue | Red `#B3261E` |
+| In progress | Blue `#2563EB` |
+| Resolved | Green `#137A5B` |
+
+The finance chart uses a deep green for **Cash received** and a dark grey for
+**Rent coverage** in the light theme, with lifted variants in the dark theme.
+Both series have a visible legend and tap tooltips that show the month, series
+name, amount, and currency. Only presentation colors changed; the collection
+calculations are untouched.
+
+---
+
+## Migration status
+
+The live `board-ease` project was migrated in two stages:
+
+- **Phase 0** converted the single-house-per-owner records to the house-document
+  shape.
+- **Phase F.5** copied each legacy `boardingHouses/{ownerUid}` document to an
+  auto-ID house document, re-pointed rooms, reservations, payments, and
+  maintenance to it, and archived the legacy document without deleting it.
+
+Payment amounts, months, statuses, proof images, reservation statuses, room
+statuses, tenant assignments, and user roles were preserved. The detailed
+scripts, checks, and results are in
+[`scripts/migration/README.md`](scripts/migration/README.md). Do not run the
+migration again unless you have a fresh verified backup and a reviewed plan.
 
 ---
 
@@ -243,8 +323,9 @@ flutter build apk --debug
 ```
 
 The test suite covers validators/helpers, owner statistics, tenant rental
-resolution, maintenance status rules, and the splash widget. It currently has
-22 passing tests.
+resolution, maintenance status rules, theme persistence and contrast, chart
+series, Firestore rule intent, and the role shells at narrow widths. It
+currently has 245 passing tests.
 
 ---
 

@@ -23,6 +23,14 @@
         { "fieldPath": "ownerId", "order": "ASCENDING" },
         { "fieldPath": "houseId", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "rooms",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "ownerId", "order": "ASCENDING" },
+        { "fieldPath": "houseId", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

@@ -128,6 +128,10 @@ class TenantPaymentsProvider extends ChangeNotifier {
     required PaymentType paymentType,
     required PaymentMethod method,
     String? proofUrl,
+    double? rentAmount,
+    double? depositAmount,
+    int rentMonths = 0,
+    String? reservationId,
   }) {
     final tenantId = _tenantId;
     final user = _user;
@@ -146,6 +150,10 @@ class TenantPaymentsProvider extends ChangeNotifier {
         paymentType: paymentType,
         method: method,
         proofUrl: proofUrl,
+        rentAmount: rentAmount,
+        depositAmount: depositAmount,
+        rentMonths: rentMonths,
+        reservationId: reservationId,
         status: PaymentStatus.pending,
         createdAt: DateTime.now(),
       ),

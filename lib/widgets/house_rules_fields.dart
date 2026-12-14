@@ -83,116 +83,97 @@ class _HouseRulesFieldsState extends State<HouseRulesFields> {
           style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                initialValue: _advanceMonths,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Advance rent',
-                  prefixIcon: Icon(Icons.payments_outlined),
-                ),
-                items: _monthItems(emptyValue: 'No advance'),
-                onChanged: widget.enabled
-                    ? (value) {
-                        if (value == null) return;
-                        setState(() => _advanceMonths = value);
-                        _emit();
-                      }
-                    : null,
-              ),
+        _ResponsiveFieldPair(
+          first: DropdownButtonFormField<int>(
+            initialValue: _advanceMonths,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Advance rent',
+              prefixIcon: Icon(Icons.payments_outlined),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                initialValue: _depositMonths,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Deposit',
-                  prefixIcon: Icon(Icons.savings_outlined),
-                ),
-                items: _monthItems(emptyValue: 'No deposit'),
-                onChanged: widget.enabled
-                    ? (value) {
-                        if (value == null) return;
-                        setState(() => _depositMonths = value);
-                        _emit();
-                      }
-                    : null,
-              ),
+            items: _monthItems(emptyValue: 'No advance'),
+            onChanged: widget.enabled
+                ? (value) {
+                    if (value == null) return;
+                    setState(() => _advanceMonths = value);
+                    _emit();
+                  }
+                : null,
+          ),
+          second: DropdownButtonFormField<int>(
+            initialValue: _depositMonths,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Deposit',
+              prefixIcon: Icon(Icons.savings_outlined),
             ),
-          ],
+            items: _monthItems(emptyValue: 'No deposit'),
+            onChanged: widget.enabled
+                ? (value) {
+                    if (value == null) return;
+                    setState(() => _depositMonths = value);
+                    _emit();
+                  }
+                : null,
+          ),
         ),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                initialValue: _dueDay,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Rent due day',
-                  prefixIcon: Icon(Icons.event_outlined),
-                ),
-                items: <DropdownMenuItem<int>>[
-                  for (
-                    var day = HouseRules.minDueDay;
-                    day <= HouseRules.maxDueDay;
-                    day++
-                  )
-                    DropdownMenuItem<int>(
-                      value: day,
-                      child: Text(
-                        _ordinal(day),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: widget.enabled
-                    ? (value) {
-                        if (value == null) return;
-                        setState(() => _dueDay = value);
-                        _emit();
-                      }
-                    : null,
-              ),
+        _ResponsiveFieldPair(
+          first: DropdownButtonFormField<int>(
+            initialValue: _dueDay,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Rent due day',
+              prefixIcon: Icon(Icons.event_outlined),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                initialValue: _graceDays,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Grace period',
-                  prefixIcon: Icon(Icons.schedule_outlined),
+            items: <DropdownMenuItem<int>>[
+              for (
+                var day = HouseRules.minDueDay;
+                day <= HouseRules.maxDueDay;
+                day++
+              )
+                DropdownMenuItem<int>(
+                  value: day,
+                  child: Text(_ordinal(day), overflow: TextOverflow.ellipsis),
                 ),
-                items: <DropdownMenuItem<int>>[
-                  for (
-                    var days = HouseRules.minGraceDays;
-                    days <= HouseRules.maxGraceDays;
-                    days++
-                  )
-                    DropdownMenuItem<int>(
-                      value: days,
-                      child: Text(
-                        days == 0 ? 'No grace period' : _days(days),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: widget.enabled
-                    ? (value) {
-                        if (value == null) return;
-                        setState(() => _graceDays = value);
-                        _emit();
-                      }
-                    : null,
-              ),
+            ],
+            onChanged: widget.enabled
+                ? (value) {
+                    if (value == null) return;
+                    setState(() => _dueDay = value);
+                    _emit();
+                  }
+                : null,
+          ),
+          second: DropdownButtonFormField<int>(
+            initialValue: _graceDays,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Grace period',
+              prefixIcon: Icon(Icons.schedule_outlined),
             ),
-          ],
+            items: <DropdownMenuItem<int>>[
+              for (
+                var days = HouseRules.minGraceDays;
+                days <= HouseRules.maxGraceDays;
+                days++
+              )
+                DropdownMenuItem<int>(
+                  value: days,
+                  child: Text(
+                    days == 0 ? 'No grace period' : _days(days),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: widget.enabled
+                ? (value) {
+                    if (value == null) return;
+                    setState(() => _graceDays = value);
+                    _emit();
+                  }
+                : null,
+          ),
         ),
         const SizedBox(height: 12),
         TextFormField(
@@ -268,5 +249,35 @@ class _HouseRulesFieldsState extends State<HouseRulesFields> {
       default:
         return '${day}th';
     }
+  }
+}
+
+/// Stacks paired form fields on narrow screens so labels never clip.
+class _ResponsiveFieldPair extends StatelessWidget {
+  const _ResponsiveFieldPair({required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 420) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[first, const SizedBox(height: 12), second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(child: first),
+            const SizedBox(width: 10),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
   }
 }

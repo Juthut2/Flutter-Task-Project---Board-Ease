@@ -17,6 +17,7 @@ import '../../widgets/error_view.dart';
 import '../../widgets/load_more_button.dart';
 import '../../widgets/loading_view.dart';
 import '../../widgets/owner_payment_card.dart';
+import '../../widgets/payment_rejection_dialog.dart';
 import '../../widgets/success_dialog.dart';
 import 'overdue_tenants_screen.dart';
 
@@ -42,6 +43,13 @@ class OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
     });
   }
 
+  Future<String?> _promptRejectionReason() async {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => const PaymentRejectionDialog(),
+    );
+  }
+
   Future<void> _decide(Payment payment, {required bool approve}) async {
     final rooms = context.read<RoomsProvider>();
     final tenants = context.read<TenantsProvider>();
@@ -52,6 +60,12 @@ class OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
     final cash = payment.isCash;
     final month = AppHelpers.formatMonth(payment.month);
     final amount = AppHelpers.formatCurrency(payment.amount);
+
+    String? reason;
+    if (!approve) {
+      reason = await _promptRejectionReason();
+      if (reason == null || !mounted) return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -92,7 +106,11 @@ class OwnerPaymentsScreenState extends State<OwnerPaymentsScreen> {
 
     setState(() => _busyId = payment.id);
     try {
-      await context.read<PaymentsProvider>().decide(payment, approve: approve);
+      await context.read<PaymentsProvider>().decide(
+        payment,
+        approve: approve,
+        rejectionReason: reason,
+      );
       if (!mounted) return;
       if (approve) {
         await SuccessDialog.show(

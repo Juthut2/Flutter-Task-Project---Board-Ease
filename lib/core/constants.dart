@@ -39,6 +39,7 @@ class AppConstants {
   static const String reservationsCollection = 'reservations';
   static const String paymentsCollection = 'payments';
   static const String maintenanceCollection = 'maintenance';
+  static const String reviewsCollection = 'reviews';
 
   // Google Sign-In server (web) client ID, if not provided by
   // google-services.json. Supply it with:
@@ -58,6 +59,9 @@ class AppConstants {
   static const int maxStreetLength = 160;
   static const int maxAmenities = 20;
   static const int maxPhotos = 8;
+  static const int maxRejectionReasonLength = 200;
+  static const int maxPolicyMonths = 3;
+  static const int maxReviewCommentLength = 500;
 
   // Payment information.
   static const int maxPaymentNameLength = 80;
